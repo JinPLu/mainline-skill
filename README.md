@@ -4,18 +4,10 @@
 
 仓库内每一项设计均按同一顺序取舍：**必要 → 简洁 → 原生能力 → 人机交互**。
 
-## 核心效果
-
-边界清晰的任务直接交给宿主原生完成，零额外仪式；需要长周期协作时提供三项可感知能力：
-
-- **先全局后局部的决策与验证**：遇方向权衡、竞争假设或复杂规划时，先锁定上游目标与阻塞前提，再落到局部方案与可证伪的最小判别实验；中途质疑只重审依赖分支，不推翻无关已定结论。
-- **零初始化的跨宿主项目记忆**：无需预跑项目初始化，按需接续项目既有知识入口（默认 `docs/teamwork/README.md`），以原地改写维持一屏可读的活视图，保留关键用户原话与单一数值来源。
-- **清晰的人机权责与证据边界**：事实、推断与提案分明，证据缺口直白标出而不阻断已授权工作；代码保持单一清晰主路径，目标变更与重度资源投入始终由你拍板。
-
 ## 双文件架构
 
 - **[`policy/teamwork-global.md`](policy/teamwork-global.md)**：常驻策略，写入宿主全局规则文件的 `TEAMWORK_GLOBAL` 托管块（块外自有规则逐字节保留）。承载在 Skill 加载之前、以及长会话上下文压缩（compaction）之后仍须保持生效的全局偏好与项目记忆不变量。
-- **[`skills/teamwork-collaborate/SKILL.md`](skills/teamwork-collaborate/SKILL.md)**：单文件协作 Skill，安装至宿主全局 Skill 目录，仅在需要多轮方向权衡、假设判别或决策转计划时按需加载（在 Antigravity 中与原生并发命令 `/teamwork` 职责正交）。
+- **[`skills/teamwork-collaborate/SKILL.md`](skills/teamwork-collaborate/SKILL.md)**：单文件协作 Skill，安装至宿主全局 Skill 目录，仅在需要分辨竞争假设、权衡工程方案或根据新证据修订决策时按需加载（在 Antigravity 中与原生并发命令 `/teamwork` 职责正交）。
 
 ## 安装与维护
 
