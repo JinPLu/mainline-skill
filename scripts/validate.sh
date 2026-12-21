@@ -21,10 +21,10 @@ version = (root / "VERSION").read_text(encoding="utf-8").strip()
 if not re.fullmatch(r"\d+\.\d+\.\d+", version):
     raise SystemExit(f"VERSION must be semver, got: {version!r}")
 
-skill_dir = root / "skills" / "teamwork-collaborate"
+skill_dir = root / "skills" / "mainline"
 files = sorted(p.relative_to(skill_dir).as_posix() for p in skill_dir.rglob("*") if p.is_file())
 if files != ["SKILL.md"]:
-    raise SystemExit(f"teamwork-collaborate must contain only SKILL.md, got: {files}")
+    raise SystemExit(f"mainline must contain only SKILL.md, got: {files}")
 
 text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
 match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
@@ -38,7 +38,7 @@ for line in match.group(1).splitlines():
     fields[key.strip()] = value.strip()
 if set(fields) != {"name", "description"}:
     raise SystemExit(f"SKILL.md frontmatter must have only name and description, got: {sorted(fields)}")
-if fields["name"] != "teamwork-collaborate":
+if fields["name"] != "mainline":
     raise SystemExit(f"unexpected skill name: {fields['name']!r}")
 if not fields["description"].startswith("Use when "):
     raise SystemExit("SKILL.md description must start with 'Use when '")

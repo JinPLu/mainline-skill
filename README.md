@@ -7,7 +7,7 @@
 ## 双文件架构
 
 - **[`policy/teamwork-global.md`](policy/teamwork-global.md)**：常驻策略，写入宿主全局规则文件的 `TEAMWORK_GLOBAL` 托管块（块外自有规则逐字节保留）。承载在 Skill 加载之前、以及长会话上下文压缩（compaction）之后仍须保持生效的全局偏好与项目记忆不变量。
-- **[`skills/teamwork-collaborate/SKILL.md`](skills/teamwork-collaborate/SKILL.md)**：单文件协作 Skill，安装至宿主全局 Skill 目录，仅在需要分辨竞争假设、权衡工程方案或根据新证据修订决策时按需加载（在 Antigravity 中与原生并发命令 `/teamwork` 职责正交）。
+- **[`skills/mainline/SKILL.md`](skills/mainline/SKILL.md)**：单文件 Skill，安装至宿主全局 Skill 目录，在寻找、敲定、守住或更换项目主线时加载：方向未定时保持发散并给出可对比的候选，由用户选定后写成 `docs/project/MAINLINE.md` 里一句可证伪的主张。复查交给 `clear-eyed-*`，无人值守任务书交给 `long-run`，三者共读这一个文件。
 
 ## 安装与维护
 
@@ -36,21 +36,21 @@ cd teamwork-simplify
 | Claude Code | `claude` | `~/.claude/skills/` | `~/.claude/CLAUDE.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard` 后粘贴至 `Settings → Rules → User Rules` |
 
-目标目录若存在未带 Teamwork 标记的同名 `teamwork-collaborate`，安装器默认拒绝覆盖；确认接管时附加 `--force`。
+目标目录若存在未带 Teamwork 标记的同名 `mainline`，安装器默认拒绝覆盖；确认接管时附加 `--force`。
 
 ## 诊断与校验
 
 ```bash
-# 只读检查各宿主安装一致性（若当前目录存在 docs/teamwork/ 会一并检查其入口链接）
+# 只读检查各宿主安装一致性（若当前目录存在 docs/project/ 会一并检查其入口链接）
 ./install.sh doctor
 
-# 显式检查任意项目的 docs/teamwork/ 入口链接（支持 --json）
+# 显式检查任意项目的 docs/project/ 入口链接（支持 --json）
 ./install.sh doctor --project /path/to/project --json
 
 # 运行行为测试与校验套件
 ./scripts/validate.sh
 ```
 
-`doctor` 为纯只读诊断：核对各已启用宿主的 Skill 与全局策略块是否与当前仓库一致，并在检测到 `docs/teamwork/` 时校验 `README.md` 中的本地 Markdown 链接可达性。
+`doctor` 为纯只读诊断：核对各已启用宿主的 Skill 与全局策略块是否与当前仓库一致，并在检测到 `docs/project/` 时校验 `README.md` 中的本地 Markdown 链接可达性。
 
 [MIT License](LICENSE)

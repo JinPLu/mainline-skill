@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_NAME = "teamwork-collaborate"
+SKILL_NAME = "mainline"
 SKILL_SOURCE = REPO_ROOT / "skills" / SKILL_NAME
 POLICY_SOURCE = REPO_ROOT / "policy" / "teamwork-global.md"
 VERSION_FILE = REPO_ROOT / "VERSION"
@@ -70,12 +70,12 @@ Commands:
   refresh            Update only hosts where Teamwork is already installed
   uninstall          Remove Teamwork's Skill and managed policy block
   policy             Print (or copy with --clipboard) the canonical policy block
-  doctor             Read-only check of installed hosts (and current directory / --project PATH when docs/teamwork/ exists)
+  doctor             Read-only check of installed hosts (and current directory / --project PATH when docs/project/ exists)
 
 Options:
   --copy             Copy Skill files (default for new installs)
   --link             Symlink the Skill directory to this checkout
-  --force            Replace an existing unmarked teamwork-collaborate Skill entry
+  --force            Replace an existing unmarked mainline Skill entry
 """
 
 
@@ -673,18 +673,18 @@ def link_targets_ephemeral_area(project: Path, resolved_target: Path) -> bool:
 
 
 def check_project(project: Path) -> list[dict]:
-    tw_root = project / "docs" / "teamwork"
-    if not tw_root.is_dir():
+    docs_root = project / "docs" / "project"
+    if not docs_root.is_dir():
         return []
-    entry = tw_root / "README.md"
+    entry = docs_root / "README.md"
     if not entry.is_file():
-        if any(p.is_file() for p in tw_root.rglob("*.md")):
+        if any(p.is_file() for p in docs_root.rglob("*.md")):
             return [
                 finding(
                     "error",
                     "entry-missing",
-                    f"{tw_root} contains documents without README.md",
-                    path=str(tw_root),
+                    f"{docs_root} contains documents without README.md",
+                    path=str(docs_root),
                 )
             ]
         return []
@@ -698,7 +698,7 @@ def check_project(project: Path) -> list[dict]:
 
     findings: list[dict] = []
     for ref in extract_local_md_links(text):
-        candidate = project / ref if ref.startswith("docs/teamwork/") else tw_root / ref
+        candidate = project / ref if ref.startswith("docs/project/") else docs_root / ref
         if candidate.is_file():
             continue
         resolved = Path(os.path.normpath(candidate))
@@ -761,7 +761,7 @@ def run_doctor(project_arg: str | None, as_json: bool) -> int:
         projects = [project_path.resolve()]
     else:
         cwd = Path.cwd().resolve()
-        projects = [cwd] if (cwd / "docs" / "teamwork").is_dir() else []
+        projects = [cwd] if (cwd / "docs" / "project").is_dir() else []
 
     global_findings = check_global_hosts(version, expected_block)
     project_reports = [

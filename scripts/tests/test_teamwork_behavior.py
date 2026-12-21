@@ -13,10 +13,10 @@ from harness import POLICY_END, POLICY_START, ROOT, TeamworkCase, snapshot, spli
 
 class InstallAndParityTests(TeamworkCase):
     SKILL_PATHS = {
-        "antigravity": ".gemini/config/skills/teamwork-collaborate",
-        "codex": ".agents/skills/teamwork-collaborate",
-        "claude": ".claude/skills/teamwork-collaborate",
-        "cursor": ".cursor/skills/teamwork-collaborate",
+        "antigravity": ".gemini/config/skills/mainline",
+        "codex": ".agents/skills/mainline",
+        "claude": ".claude/skills/mainline",
+        "cursor": ".cursor/skills/mainline",
     }
     POLICY_PATHS = {
         "antigravity": ".gemini/GEMINI.md",
@@ -27,7 +27,7 @@ class InstallAndParityTests(TeamworkCase):
     def test_all_four_hosts_receive_identical_skill_and_canonical_policy(self) -> None:
         self.cli_ok("all")
 
-        expected_skill = (ROOT / "skills" / "teamwork-collaborate" / "SKILL.md").read_bytes()
+        expected_skill = (ROOT / "skills" / "mainline" / "SKILL.md").read_bytes()
         expected_policy = self.cli_ok("policy").stdout
 
         for host, rel_skill in self.SKILL_PATHS.items():
@@ -54,7 +54,7 @@ class InstallAndParityTests(TeamworkCase):
         for host in ("antigravity", "cursor"):
             dest = self.home / self.SKILL_PATHS[host]
             self.assertTrue(dest.is_symlink(), host)
-            self.assertEqual(dest.resolve(), (ROOT / "skills" / "teamwork-collaborate").resolve())
+            self.assertEqual(dest.resolve(), (ROOT / "skills" / "mainline").resolve())
         self.assertEqual(checkout_before, snapshot(ROOT / "skills"))
 
 
@@ -104,10 +104,10 @@ class IdempotenceAndIsolationTests(TeamworkCase):
 
 class OwnershipAndPreflightTests(TeamworkCase):
     def test_refuses_unmarked_or_modified_skill_dir_unless_forced(self) -> None:
-        custom = self.home / ".gemini" / "config" / "skills" / "teamwork-collaborate"
+        custom = self.home / ".gemini" / "config" / "skills" / "mainline"
         self.write(
             custom / "SKILL.md",
-            "---\nname: teamwork-collaborate\ndescription: Use when testing.\n---\nCustom fork.\n",
+            "---\nname: mainline\ndescription: Use when testing.\n---\nCustom fork.\n",
         )
         self.write(custom / "notes.md", "Do not delete automatically.\n")
         before = snapshot(self.home)
@@ -143,10 +143,10 @@ class RefreshAndUninstallTests(TeamworkCase):
         # codex stays a copy updated to 4.0.0, claude & cursor remain uninstalled.
         self.cli_ok("refresh")
 
-        agy_skill = self.home / ".gemini" / "config" / "skills" / "teamwork-collaborate"
-        codex_skill = self.home / ".agents" / "skills" / "teamwork-collaborate"
+        agy_skill = self.home / ".gemini" / "config" / "skills" / "mainline"
+        codex_skill = self.home / ".agents" / "skills" / "mainline"
         self.assertTrue(agy_skill.is_symlink())
-        self.assertEqual(agy_skill.resolve(), (ROOT / "skills" / "teamwork-collaborate").resolve())
+        self.assertEqual(agy_skill.resolve(), (ROOT / "skills" / "mainline").resolve())
         self.assertFalse(codex_skill.is_symlink())
         self.assertEqual(
             (codex_skill / ".teamwork-version").read_text(encoding="utf-8").strip(),
@@ -165,9 +165,9 @@ class RefreshAndUninstallTests(TeamworkCase):
         self.cli_ok("uninstall", "agy", "codex")
 
         self.assertEqual(gemini.read_text(encoding="utf-8"), user_text)
-        self.assertFalse((self.home / ".gemini" / "config" / "skills" / "teamwork-collaborate").exists())
+        self.assertFalse((self.home / ".gemini" / "config" / "skills" / "mainline").exists())
         self.assertFalse((self.home / ".codex" / "AGENTS.md").exists())
-        self.assertFalse((self.home / ".agents" / "skills" / "teamwork-collaborate").exists())
+        self.assertFalse((self.home / ".agents" / "skills" / "mainline").exists())
 
 
 class DoctorTests(TeamworkCase):
@@ -189,7 +189,7 @@ class DoctorTests(TeamworkCase):
         project = self.temp_dir("project")
         self.cli_ok("agy")
         policy_file = self.home / ".gemini" / "GEMINI.md"
-        skill_file = self.home / ".gemini" / "config" / "skills" / "teamwork-collaborate" / "SKILL.md"
+        skill_file = self.home / ".gemini" / "config" / "skills" / "mainline" / "SKILL.md"
 
         original_policy = policy_file.read_text(encoding="utf-8")
         for broken_text, expected_check in (
@@ -215,13 +215,13 @@ class DoctorTests(TeamworkCase):
 
     def test_project_checks_require_zero_init_and_grade_links_accurately(self) -> None:
         project = self.temp_dir("project")
-        # Plain project with no docs/teamwork is completely clean without any init step.
+        # Plain project with no docs/project is completely clean without any init step.
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 0)
         self.assertEqual(report["projects"][0]["findings"], [])
 
         # Orphan document without README.md is an error.
-        self.write(project / "docs" / "teamwork" / "discussions" / "topic.md", "# Topic\n")
+        self.write(project / "docs" / "project" / "discussions" / "topic.md", "# Topic\n")
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 1)
         self.assertEqual(
@@ -230,10 +230,10 @@ class DoctorTests(TeamworkCase):
 
         # Valid links, anchors, URLs, code examples, and missing runtime outputs (warn only).
         self.write(
-            project / "docs" / "teamwork" / "README.md",
+            project / "docs" / "project" / "README.md",
             "# State\n\n"
             "- [Topic](discussions/topic.md#top)\n"
-            "- [Repo relative](docs/teamwork/discussions/topic.md)\n"
+            "- [Repo relative](docs/project/discussions/topic.md)\n"
             "- [Cleaned run](../../outputs/exp-01/README.md)\n"
             "- [Web](https://example.com/doc.md)\n"
             "- `[Inline](missing.md)`\n"
@@ -247,7 +247,7 @@ class DoctorTests(TeamworkCase):
 
         # Broken tracked document link is an error, and doctor mutates nothing.
         self.write(
-            project / "docs" / "teamwork" / "README.md",
+            project / "docs" / "project" / "README.md",
             "- [Broken](plans/missing-plan.md)\n",
         )
         before_project = snapshot(project)
@@ -260,8 +260,8 @@ class DoctorTests(TeamworkCase):
 
     def test_default_doctor_checks_hosts_only_without_crawling_documents(self) -> None:
         docs = self.home / "Documents"
-        self.write(docs / "ActiveProject" / "docs" / "teamwork" / "README.md", "# Active\n")
-        self.write(docs / "BrokenProject" / "docs" / "teamwork" / "orphan.md", "# Orphan\n")
+        self.write(docs / "ActiveProject" / "docs" / "project" / "README.md", "# Active\n")
+        self.write(docs / "BrokenProject" / "docs" / "project" / "orphan.md", "# Orphan\n")
 
         self.cli_ok("agy")
         code, report = self.doctor_json()
@@ -276,21 +276,21 @@ class DoctorTests(TeamworkCase):
         self.assertIn("PROJECTS (0 checked, 0 with errors)", text_out)
 
     def test_default_doctor_checks_cwd_only_when_docs_teamwork_exists(self) -> None:
-        # Without cwd/docs/teamwork, cwd is skipped cleanly.
+        # Without cwd/docs/project, cwd is skipped cleanly.
         code, report = self.doctor_json()
         self.assertEqual(code, 0)
         self.assertEqual(report["projects"], [])
 
-        # With a valid cwd/docs/teamwork, default doctor checks cwd.
-        self.write(self.workdir / "docs" / "teamwork" / "README.md", "# Current Project\n")
+        # With a valid cwd/docs/project, default doctor checks cwd.
+        self.write(self.workdir / "docs" / "project" / "README.md", "# Current Project\n")
         code, report = self.doctor_json()
         self.assertEqual(code, 0)
         self.assertEqual([p["path"] for p in report["projects"]], [str(self.workdir.resolve())])
         self.assertEqual(report["projects"][0]["findings"], [])
 
-        # Broken link in cwd/docs/teamwork is reported by default doctor.
+        # Broken link in cwd/docs/project is reported by default doctor.
         self.write(
-            self.workdir / "docs" / "teamwork" / "README.md",
+            self.workdir / "docs" / "project" / "README.md",
             "- [Missing](plans/missing.md)\n",
         )
         code, report = self.doctor_json()
@@ -307,8 +307,8 @@ class DoctorTests(TeamworkCase):
         self.assertEqual([p["path"] for p in report["projects"]], [str(explicit.resolve())])
         self.assertEqual(report["projects"][0]["findings"], [])
 
-        self.write(explicit / "docs" / "teamwork" / "guides" / "setup.md", "# Setup\n")
-        self.write(explicit / "docs" / "teamwork" / "README.md", "- [Setup](guides/setup.md)\n")
+        self.write(explicit / "docs" / "project" / "guides" / "setup.md", "# Setup\n")
+        self.write(explicit / "docs" / "project" / "README.md", "- [Setup](guides/setup.md)\n")
         code, report = self.doctor_json("--project", str(explicit))
         self.assertEqual(code, 0)
         self.assertEqual([p["path"] for p in report["projects"]], [str(explicit.resolve())])
