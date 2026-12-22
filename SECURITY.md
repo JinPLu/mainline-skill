@@ -10,4 +10,4 @@ The block in the global instruction file applies to every project on that host. 
 
 `docs/project/MAINLINE.md` is read by every later session. In a repository that others can write to, review changes to it as you would review code.
 
-To report a security issue privately, please use [GitHub Security Advisories](https://github.com/JinPLu/mainline-skill/security/advisories/new).
+To report a security issue, please [open an issue](https://github.com/JinPLu/mainline-skill/issues/new) that says only that you have found one, without the details, and the maintainer will arrange a private channel.
