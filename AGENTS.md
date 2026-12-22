@@ -1,4 +1,4 @@
-# Teamwork Repository Guidelines
+# Mainline Skill Repository Guidelines
 
 Every component in this repository must pass four checks in order:
 1. **Necessary** — drop multi-version shims, redundant wrappers and ceremony that hosts already solve.

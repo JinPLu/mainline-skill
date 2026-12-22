@@ -1,19 +1,21 @@
-# Teamwork
+# Mainline Skill
 
-面向跨会话、跨宿主科研与工程协作的轻量工具箱。现代 Agent 宿主（Antigravity、Codex、Claude Code、Cursor）已原生具备规划、工具调用、子代理与权限管理，Teamwork 只补齐它们仍易漂移的协作约束，不安装子代理、Hook 或项目样板块。
+和你一起把项目主线谈出来、定下来、守住。主线由你选定，写成一句可证伪的主张，存在项目的 `docs/project/MAINLINE.md` 里，之后每个会话、每个宿主（Antigravity、Codex、Claude Code、Cursor）都从这里接着做。
+
+仓库另带一份常驻全局策略（Teamwork Global Policy），承载跨项目的协作偏好与项目记忆约定。规划、工具调用、子代理与权限都交给宿主，这里不安装子代理、Hook 或项目样板块。
 
 仓库内每一项设计均按同一顺序取舍：**必要 → 简洁 → 原生能力 → 人机交互**。
 
 ## 双文件架构
 
 - **[`policy/teamwork-global.md`](policy/teamwork-global.md)**：常驻策略，写入宿主全局规则文件的 `TEAMWORK_GLOBAL` 托管块（块外自有规则逐字节保留）。承载在 Skill 加载之前、以及长会话上下文压缩（compaction）之后仍须保持生效的全局偏好与项目记忆不变量。
-- **[`skills/mainline/SKILL.md`](skills/mainline/SKILL.md)**：单文件 Skill，安装至宿主全局 Skill 目录，在寻找、敲定、守住或更换项目主线时加载：方向未定时保持发散并给出可对比的候选，由用户选定后写成 `docs/project/MAINLINE.md` 里一句可证伪的主张。复查交给 `clear-eyed-*`，无人值守任务书交给 `long-run`，三者共读这一个文件。
+- **[`skills/mainline/SKILL.md`](skills/mainline/SKILL.md)**：单文件 Skill，安装至宿主全局 Skill 目录，在寻找、敲定、守住或更换项目主线时加载：方向未定时保持发散并给出可对比的候选，由用户选定后写成 `docs/project/MAINLINE.md` 里一句可证伪的主张。复查交给 [`clear-eyed-*`](https://github.com/JinPLu/clear-eyed-skills)，无人值守任务书交给 [`long-run`](https://github.com/JinPLu/long-run-skill)，三者共读这一个文件。
 
 ## 安装与维护
 
 ```bash
-git clone https://github.com/JinPLu/teamwork-simplify.git
-cd teamwork-simplify
+git clone https://github.com/JinPLu/mainline-skill.git
+cd mainline-skill
 
 # 安装到指定宿主或全部四宿主（--link 使用软链跟踪本仓库）
 ./install.sh agy codex
@@ -22,7 +24,7 @@ cd teamwork-simplify
 # 刷新本机已启用的宿主（保持各自 copy / link 模式）
 ./install.sh refresh
 
-# 卸载指定宿主（仅移除 Teamwork 的 Skill 与策略托管块）
+# 卸载指定宿主（仅移除 `mainline` Skill 与策略托管块）
 ./install.sh uninstall claude
 
 # 输出或复制全局策略块（用于手动粘贴至 Cursor User Rules）
@@ -36,7 +38,7 @@ cd teamwork-simplify
 | Claude Code | `claude` | `~/.claude/skills/` | `~/.claude/CLAUDE.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard` 后粘贴至 `Settings → Rules → User Rules` |
 
-目标目录若存在未带 Teamwork 标记的同名 `mainline`，安装器默认拒绝覆盖；确认接管时附加 `--force`。
+目标目录若存在不是由本安装器写入的同名 `mainline`，安装器默认拒绝覆盖；确认接管时附加 `--force`。
 
 ## 诊断与校验
 
