@@ -1,4 +1,4 @@
-# Teamwork Global Policy
+# Global Working Agreements
 
 - Default to natural Chinese. Lead with your judgment. Explain trade-offs when they affect the recommendation.
 - Use the host's native tools and permissions. Complete authorized work directly. Prefer one clear implementation without speculative fallbacks.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install, refresh, uninstall, or inspect Teamwork across agent hosts."""
+"""Install, refresh, uninstall, or inspect Mainline Skill across agent hosts."""
 
 from __future__ import annotations
 
@@ -20,12 +20,12 @@ from urllib.parse import unquote, urlsplit
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_NAME = "mainline"
 SKILL_SOURCE = REPO_ROOT / "skills" / SKILL_NAME
-POLICY_SOURCE = REPO_ROOT / "policy" / "teamwork-global.md"
+POLICY_SOURCE = REPO_ROOT / "policy" / "global.md"
 VERSION_FILE = REPO_ROOT / "VERSION"
-SKILL_VERSION_MARKER = ".teamwork-version"
+SKILL_VERSION_MARKER = ".mainline-version"
 
-POLICY_START = "<!-- TEAMWORK_GLOBAL_START -->"
-POLICY_END = "<!-- TEAMWORK_GLOBAL_END -->"
+POLICY_START = "<!-- MAINLINE_GLOBAL_START -->"
+POLICY_END = "<!-- MAINLINE_GLOBAL_END -->"
 
 HOST_ORDER = ("antigravity", "codex", "claude", "cursor")
 HOST_ALIASES = {
@@ -65,10 +65,10 @@ Hosts:
   cursor             ~/.cursor/skills (activate policy via `policy --clipboard`)
 
 Commands:
-  <host>...          Install or update Teamwork on the named host(s)
-  all                Install or update Teamwork on all four hosts
-  refresh            Update only hosts where Teamwork is already installed
-  uninstall          Remove Teamwork's Skill and managed policy block
+  <host>...          Install or update Mainline Skill on the named host(s)
+  all                Install or update Mainline Skill on all four hosts
+  refresh            Update only hosts where Mainline Skill is already installed
+  uninstall          Remove the mainline Skill and the managed policy block
   policy             Print (or copy with --clipboard) the canonical policy block
   doctor             Read-only check of installed hosts (and current directory / --project PATH when docs/project/ exists)
 
@@ -79,7 +79,7 @@ Options:
 """
 
 
-class TeamworkError(RuntimeError):
+class InstallError(RuntimeError):
     """Operational or validation failure (exits 1)."""
 
 
@@ -127,53 +127,53 @@ def repo_version() -> str:
     try:
         return VERSION_FILE.read_text(encoding="utf-8").strip() or "unknown"
     except OSError as exc:
-        raise TeamworkError(f"cannot read {VERSION_FILE}: {exc}") from exc
+        raise InstallError(f"cannot read {VERSION_FILE}: {exc}") from exc
 
 
 def canonical_policy_block() -> str:
     if not POLICY_SOURCE.is_file():
-        raise TeamworkError(f"missing policy source: {POLICY_SOURCE}")
+        raise InstallError(f"missing policy source: {POLICY_SOURCE}")
     body = POLICY_SOURCE.read_text(encoding="utf-8").strip()
     if not body:
-        raise TeamworkError(f"policy source is empty: {POLICY_SOURCE}")
+        raise InstallError(f"policy source is empty: {POLICY_SOURCE}")
     return f"{POLICY_START}\n{body}\n{POLICY_END}\n"
 
 
 def check_writable_target(path: Path, label: str) -> None:
     if path.is_symlink():
-        raise TeamworkError(f"{label} must not be a symlink: {path}")
+        raise InstallError(f"{label} must not be a symlink: {path}")
     if path.exists():
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode):
-            raise TeamworkError(f"{label} is not a regular file: {path}")
+            raise InstallError(f"{label} is not a regular file: {path}")
         if not os.access(path, os.R_OK | os.W_OK):
-            raise TeamworkError(f"{label} is not readable and writable: {path}")
+            raise InstallError(f"{label} is not readable and writable: {path}")
         return
 
     parent = path.parent
     while not parent.exists() and parent != parent.parent:
         parent = parent.parent
     if not parent.is_dir():
-        raise TeamworkError(f"{label} parent is not a directory: {parent}")
+        raise InstallError(f"{label} parent is not a directory: {parent}")
     if not os.access(parent, os.W_OK | os.X_OK):
-        raise TeamworkError(f"{label} parent is not writable: {parent}")
+        raise InstallError(f"{label} parent is not writable: {parent}")
 
 
 def check_writable_dir(directory: Path, label: str) -> None:
     if directory.is_symlink():
-        raise TeamworkError(f"{label} must not be a symlink: {directory}")
+        raise InstallError(f"{label} must not be a symlink: {directory}")
     if directory.exists():
         if not directory.is_dir():
-            raise TeamworkError(f"{label} is not a directory: {directory}")
+            raise InstallError(f"{label} is not a directory: {directory}")
         if not os.access(directory, os.W_OK | os.X_OK):
-            raise TeamworkError(f"{label} is not writable: {directory}")
+            raise InstallError(f"{label} is not writable: {directory}")
         return
 
     parent = directory.parent
     while not parent.exists() and parent != parent.parent:
         parent = parent.parent
     if not parent.is_dir() or not os.access(parent, os.W_OK | os.X_OK):
-        raise TeamworkError(f"{label} ancestor is not writable: {parent}")
+        raise InstallError(f"{label} ancestor is not writable: {parent}")
 
 
 def atomic_write_text(path: Path, content: str) -> None:
@@ -184,9 +184,9 @@ def atomic_write_text(path: Path, content: str) -> None:
                 return
         except (OSError, UnicodeDecodeError):
             pass
-    tmp = path.with_name(f".{path.name}.teamwork-tmp")
+    tmp = path.with_name(f".{path.name}.mainline-tmp")
     if tmp.exists() or tmp.is_symlink():
-        raise TeamworkError(f"temporary file already exists: {tmp}")
+        raise InstallError(f"temporary file already exists: {tmp}")
     try:
         tmp.write_text(content, encoding="utf-8")
         os.replace(tmp, path)
@@ -209,11 +209,11 @@ def locate_policy_markers(text: str, label: str) -> tuple[list[str], int, int] |
         or len(starts) != len(ends)
         or len(starts) > 1
     ):
-        raise TeamworkError(f"malformed Teamwork policy markers in {label}")
+        raise InstallError(f"malformed policy markers in {label}")
     if not starts:
         return None
     if starts[0] > ends[0]:
-        raise TeamworkError(f"Teamwork policy end marker precedes start marker in {label}")
+        raise InstallError(f"policy end marker precedes start marker in {label}")
     return lines, starts[0], ends[0]
 
 
@@ -263,7 +263,7 @@ def inspect_policy_status(path: Path, expected_block: str) -> str:
         return "malformed"
     try:
         located = locate_policy_markers(text, str(path))
-    except TeamworkError:
+    except InstallError:
         return "malformed"
     if located is None:
         return "missing"
@@ -344,24 +344,24 @@ def preflight_skill_dest(dest: Path, force: bool) -> None:
             for current, dirs, _files in os.walk(dest, followlinks=False):
                 here = Path(current)
                 if not os.access(here, os.W_OK | os.X_OK):
-                    raise TeamworkError(f"cannot replace non-writable directory: {here}")
+                    raise InstallError(f"cannot replace non-writable directory: {here}")
                 for d in dirs:
                     sub = here / d
                     if not sub.is_symlink() and not os.access(sub, os.W_OK | os.X_OK):
-                        raise TeamworkError(f"cannot replace non-writable directory: {sub}")
+                        raise InstallError(f"cannot replace non-writable directory: {sub}")
         return
     if not is_owned_skill_dir(dest):
-        raise TeamworkError(
+        raise InstallError(
             f"refusing to replace unrecognized skill entry at {dest} "
             "(pass --force to replace it)"
         )
     if dest.is_dir() and not dest.is_symlink() and not os.access(dest, os.W_OK | os.X_OK):
-        raise TeamworkError(f"installed skill directory is not writable: {dest}")
+        raise InstallError(f"installed skill directory is not writable: {dest}")
 
 
 def install_skill(dest: Path, mode: str, version: str) -> None:
     if not SKILL_SOURCE.is_dir() or not (SKILL_SOURCE / "SKILL.md").is_file():
-        raise TeamworkError(f"missing skill source: {SKILL_SOURCE}")
+        raise InstallError(f"missing skill source: {SKILL_SOURCE}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_symlink() or dest.is_file():
         dest.unlink()
@@ -392,7 +392,7 @@ def host_is_installed(spec: HostSpec) -> bool:
 
 def preflight_install_host(spec: HostSpec, force: bool) -> None:
     if not SKILL_SOURCE.is_dir() or not (SKILL_SOURCE / "SKILL.md").is_file():
-        raise TeamworkError(f"missing skill source: {SKILL_SOURCE}")
+        raise InstallError(f"missing skill source: {SKILL_SOURCE}")
     _ = canonical_policy_block()
     preflight_skill_dest(spec.skill_root / SKILL_NAME, force=force)
     if spec.policy_path is not None:
@@ -415,7 +415,7 @@ def execute_install_host(spec: HostSpec, mode: str, version: str, block: str) ->
         after = upsert_policy_block(before, block, str(spec.policy_path))
         atomic_write_text(spec.policy_path, after)
         if inspect_policy_status(spec.policy_path, block) != "current":
-            raise TeamworkError(f"{spec.name}: policy verification failed at {spec.policy_path}")
+            raise InstallError(f"{spec.name}: policy verification failed at {spec.policy_path}")
         print(f"{spec.name}: updated global policy in {spec.policy_path}")
     else:
         print(
@@ -428,7 +428,7 @@ def preflight_uninstall_host(spec: HostSpec) -> None:
     if dest.exists() or dest.is_symlink():
         check_writable_dir(dest.parent, f"skill root {dest.parent}")
         if not is_owned_skill_dir(dest):
-            raise TeamworkError(f"refusing to remove unrecognized skill entry at {dest}")
+            raise InstallError(f"refusing to remove unrecognized skill entry at {dest}")
     if spec.policy_path is not None and (spec.policy_path.exists() or spec.policy_path.is_symlink()):
         check_writable_target(spec.policy_path, f"{spec.name} global policy")
         text = spec.policy_path.read_text(encoding="utf-8")
@@ -454,7 +454,7 @@ def execute_uninstall_host(spec: HostSpec) -> None:
             removed_any = True
             if after:
                 atomic_write_text(spec.policy_path, after)
-                print(f"{spec.name}: removed Teamwork policy block from {spec.policy_path}")
+                print(f"{spec.name}: removed policy block from {spec.policy_path}")
             else:
                 spec.policy_path.unlink()
                 print(f"{spec.name}: removed empty policy file {spec.policy_path}")
@@ -487,11 +487,11 @@ def run_policy(to_clipboard: bool) -> int:
                 copied = True
                 break
     if copied:
-        print("Copied canonical Teamwork global policy block to clipboard.")
+        print("Copied the global policy block to clipboard.")
     else:
         print("No clipboard utility found; printing canonical policy block:", file=sys.stderr)
         sys.stdout.write(block)
-    print("Paste into Cursor Settings -> Rules -> User Rules (replacing any previous Teamwork block).")
+    print("Paste into Cursor Settings -> Rules -> User Rules (replacing any previous block).")
     return 0
 
 
@@ -521,7 +521,7 @@ def check_installed_skill(dest: Path, version: str, host: str) -> dict:
         return finding(
             "error",
             "skill-unrecognized",
-            f"{host}: {dest} is not a recognized Teamwork installation",
+            f"{host}: {dest} was not installed by Mainline Skill",
             host=host,
             path=str(dest),
         )
@@ -620,7 +620,7 @@ def check_global_hosts(version: str, expected_block: str) -> list[dict]:
                 finding(
                     "error",
                     "policy-malformed",
-                    f"{name}: malformed Teamwork policy markers in {spec.policy_path}",
+                    f"{name}: malformed policy markers in {spec.policy_path}",
                     host=name,
                     path=str(spec.policy_path),
                 )
@@ -724,7 +724,7 @@ def check_project(project: Path) -> list[dict]:
 
 
 def render_doctor(report: dict) -> str:
-    lines = [f"Teamwork doctor — {report['checkout']} ({report['version']})", "", "GLOBAL"]
+    lines = [f"Mainline Skill doctor — {report['checkout']} ({report['version']})", "", "GLOBAL"]
     for item in report["global"]:
         lines.append(f"  {item['severity']:<5}  {item['check']:<22}  {item['message']}")
     lines.append("")
@@ -906,8 +906,8 @@ def parse_and_run(argv: list[str]) -> int:
     if tokens == ["refresh"]:
         installed = [name for name in HOST_ORDER if host_is_installed(specs[name])]
         if not installed:
-            raise TeamworkError(
-                "no Teamwork host installations found; run `./install.sh <host>` first"
+            raise InstallError(
+                "no installed hosts found; run `./install.sh <host>` first"
             )
         for name in installed:
             preflight_install_host(specs[name], force=force)
@@ -923,9 +923,9 @@ def parse_and_run(argv: list[str]) -> int:
         raise UsageError("subcommands (doctor, policy, uninstall) must appear first")
 
     targets = resolve_host_targets(tokens)
-    mode = explicit_mode or os.environ.get("TEAMWORK_INSTALL_MODE", "copy")
+    mode = explicit_mode or os.environ.get("MAINLINE_INSTALL_MODE", "copy")
     if mode not in ("copy", "link"):
-        raise UsageError(f"invalid TEAMWORK_INSTALL_MODE: {mode}")
+        raise UsageError(f"invalid MAINLINE_INSTALL_MODE: {mode}")
 
     for name in targets:
         preflight_install_host(specs[name], force=force)
@@ -941,8 +941,8 @@ def main() -> int:
         print(f"Error: {exc}\n", file=sys.stderr)
         sys.stderr.write(USAGE_TEXT)
         return 2
-    except TeamworkError as exc:
-        print(f"Teamwork error: {exc}", file=sys.stderr)
+    except InstallError as exc:
+        print(f"Mainline Skill error: {exc}", file=sys.stderr)
         return 1
 
 

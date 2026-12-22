@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-POLICY_START = "<!-- TEAMWORK_GLOBAL_START -->"
-POLICY_END = "<!-- TEAMWORK_GLOBAL_END -->"
+POLICY_START = "<!-- MAINLINE_GLOBAL_START -->"
+POLICY_END = "<!-- MAINLINE_GLOBAL_END -->"
 CHECKOUT_IGNORE = shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".DS_Store", "docs", ".claude")
 
 
@@ -47,13 +47,13 @@ def split_managed(text: str, start: str = POLICY_START, end: str = POLICY_END) -
     return before, inside, after
 
 
-class TeamworkCase(unittest.TestCase):
+class InstallerCase(unittest.TestCase):
     def setUp(self) -> None:
         self.home = self.temp_dir("home")
         self.workdir = self.temp_dir("cwd")
 
     def temp_dir(self, label: str) -> Path:
-        holder = tempfile.TemporaryDirectory(prefix=f"teamwork-{label}-")
+        holder = tempfile.TemporaryDirectory(prefix=f"mainline-{label}-")
         self.addCleanup(holder.cleanup)
         return Path(holder.name).resolve()
 
@@ -99,7 +99,7 @@ class TeamworkCase(unittest.TestCase):
         return done.returncode, json.loads(done.stdout)
 
     def checkout_copy(self, version: str) -> Path:
-        dest = self.temp_dir("checkout") / "teamwork"
+        dest = self.temp_dir("checkout") / "mainline-skill"
         shutil.copytree(ROOT, dest, ignore=CHECKOUT_IGNORE, symlinks=True)
         (dest / "VERSION").write_text(version + "\n", encoding="utf-8")
         return dest

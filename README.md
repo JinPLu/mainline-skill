@@ -2,13 +2,13 @@
 
 和你一起把项目主线谈出来、定下来、守住。主线由你选定，写成一句可证伪的主张，存在项目的 `docs/project/MAINLINE.md` 里，之后每个会话、每个宿主（Antigravity、Codex、Claude Code、Cursor）都从这里接着做。
 
-仓库另带一份常驻全局策略（Teamwork Global Policy），承载跨项目的协作偏好与项目记忆约定。规划、工具调用、子代理与权限都交给宿主，这里不安装子代理、Hook 或项目样板块。
+仓库另带一份常驻全局策略，承载跨项目的协作偏好与项目记忆约定。规划、工具调用、子代理与权限都交给宿主，这里不安装子代理、Hook 或项目样板块。
 
 仓库内每一项设计均按同一顺序取舍：**必要 → 简洁 → 原生能力 → 人机交互**。
 
 ## 双文件架构
 
-- **[`policy/teamwork-global.md`](policy/teamwork-global.md)**：常驻策略，写入宿主全局规则文件的 `TEAMWORK_GLOBAL` 托管块（块外自有规则逐字节保留）。承载在 Skill 加载之前、以及长会话上下文压缩（compaction）之后仍须保持生效的全局偏好与项目记忆不变量。
+- **[`policy/global.md`](policy/global.md)**：常驻策略，写入宿主全局规则文件的 `MAINLINE_GLOBAL` 托管块（块外规则文字不动）。承载在 Skill 加载之前、以及长会话上下文压缩（compaction）之后仍须保持生效的全局偏好与项目记忆不变量。
 - **[`skills/mainline/SKILL.md`](skills/mainline/SKILL.md)**：单文件 Skill，安装至宿主全局 Skill 目录，在寻找、敲定、守住或更换项目主线时加载：方向未定时保持发散并给出可对比的候选，由用户选定后写成 `docs/project/MAINLINE.md` 里一句可证伪的主张。复查交给 [`clear-eyed-*`](https://github.com/JinPLu/clear-eyed-skills)，无人值守任务书交给 [`long-run`](https://github.com/JinPLu/long-run-skill)，三者共读这一个文件。
 
 ## 安装与维护
@@ -30,6 +30,8 @@ cd mainline-skill
 # 输出或复制全局策略块（用于手动粘贴至 Cursor User Rules）
 ./install.sh policy --clipboard
 ```
+
+从 2026-12-22 之前的版本升级时，先用旧版本运行 `./install.sh uninstall all`，再更新并安装，否则宿主里会留下旧规则块。
 
 | 宿主 | 目标名 | Skill 目录 | 全局策略位置 |
 | :--- | :--- | :--- | :--- |

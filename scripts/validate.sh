@@ -44,6 +44,6 @@ if not fields["description"].startswith("Use when "):
     raise SystemExit("SKILL.md description must start with 'Use when '")
 PY
 
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest scripts.tests.test_teamwork_behavior
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest scripts.tests.test_mainline_behavior
 
-echo "OK: Teamwork validation"
+echo "OK: Mainline Skill validation"

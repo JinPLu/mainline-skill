@@ -1,4 +1,4 @@
-"""Behavior tests for Teamwork installation, policy isolation, refresh, uninstall, and doctor."""
+"""Behavior tests for installation, policy isolation, refresh, uninstall, and doctor."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from harness import POLICY_END, POLICY_START, ROOT, TeamworkCase, snapshot, split_managed  # noqa: E402
+from harness import POLICY_END, POLICY_START, ROOT, InstallerCase, snapshot, split_managed  # noqa: E402
 
 
-class InstallAndParityTests(TeamworkCase):
+class InstallAndParityTests(InstallerCase):
     SKILL_PATHS = {
         "antigravity": ".gemini/config/skills/mainline",
         "codex": ".agents/skills/mainline",
@@ -33,7 +33,7 @@ class InstallAndParityTests(TeamworkCase):
         for host, rel_skill in self.SKILL_PATHS.items():
             skill_dir = self.home / rel_skill
             self.assertEqual((skill_dir / "SKILL.md").read_bytes(), expected_skill, host)
-            self.assertTrue((skill_dir / ".teamwork-version").is_file(), host)
+            self.assertTrue((skill_dir / ".mainline-version").is_file(), host)
 
         for host, rel_policy in self.POLICY_PATHS.items():
             text = (self.home / rel_policy).read_text(encoding="utf-8")
@@ -58,7 +58,7 @@ class InstallAndParityTests(TeamworkCase):
         self.assertEqual(checkout_before, snapshot(ROOT / "skills"))
 
 
-class IdempotenceAndIsolationTests(TeamworkCase):
+class IdempotenceAndIsolationTests(InstallerCase):
     USER_RULES = (
         "# Personal Rules\n\n"
         "Keep answers direct.\n\n"
@@ -102,7 +102,7 @@ class IdempotenceAndIsolationTests(TeamworkCase):
         self.assertEqual(after.strip(), "# Footer\nStay intact.")
 
 
-class OwnershipAndPreflightTests(TeamworkCase):
+class OwnershipAndPreflightTests(InstallerCase):
     def test_refuses_unmarked_or_modified_skill_dir_unless_forced(self) -> None:
         custom = self.home / ".gemini" / "config" / "skills" / "mainline"
         self.write(
@@ -118,7 +118,7 @@ class OwnershipAndPreflightTests(TeamworkCase):
 
         self.cli_ok("--force", "agy")
         self.assertFalse((custom / "notes.md").exists())
-        self.assertTrue((custom / ".teamwork-version").is_file())
+        self.assertTrue((custom / ".mainline-version").is_file())
 
     def test_multi_host_preflight_aborts_before_any_partial_write(self) -> None:
         # Corrupt Claude's policy markers and confirm `all` writes nothing to Antigravity or Codex.
@@ -130,7 +130,7 @@ class OwnershipAndPreflightTests(TeamworkCase):
         self.assertEqual(before, snapshot(self.home))
 
 
-class RefreshAndUninstallTests(TeamworkCase):
+class RefreshAndUninstallTests(InstallerCase):
     def test_refresh_updates_only_installed_hosts_and_preserves_install_modes(self) -> None:
         empty_refresh = self.cli("refresh")
         self.assertEqual(empty_refresh.returncode, 1)
@@ -149,7 +149,7 @@ class RefreshAndUninstallTests(TeamworkCase):
         self.assertEqual(agy_skill.resolve(), (ROOT / "skills" / "mainline").resolve())
         self.assertFalse(codex_skill.is_symlink())
         self.assertEqual(
-            (codex_skill / ".teamwork-version").read_text(encoding="utf-8").strip(),
+            (codex_skill / ".mainline-version").read_text(encoding="utf-8").strip(),
             (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
         )
         self.assertFalse((self.home / ".claude").exists())
@@ -170,7 +170,7 @@ class RefreshAndUninstallTests(TeamworkCase):
         self.assertFalse((self.home / ".agents" / "skills" / "mainline").exists())
 
 
-class DoctorTests(TeamworkCase):
+class DoctorTests(InstallerCase):
     def test_clean_environment_and_fresh_install_report_zero_errors(self) -> None:
         project = self.temp_dir("project")
         code, report = self.doctor_json("--project", str(project))
@@ -275,7 +275,7 @@ class DoctorTests(TeamworkCase):
         text_out = self.cli_ok("doctor").stdout
         self.assertIn("PROJECTS (0 checked, 0 with errors)", text_out)
 
-    def test_default_doctor_checks_cwd_only_when_docs_teamwork_exists(self) -> None:
+    def test_default_doctor_checks_cwd_only_when_docs_project_exists(self) -> None:
         # Without cwd/docs/project, cwd is skipped cleanly.
         code, report = self.doctor_json()
         self.assertEqual(code, 0)
@@ -315,7 +315,7 @@ class DoctorTests(TeamworkCase):
         self.assertEqual(report["projects"][0]["findings"], [])
 
 
-class CommandLineValidationTests(TeamworkCase):
+class CommandLineValidationTests(InstallerCase):
     def assert_usage_error(self, *args: str) -> None:
         done = self.cli(*args)
         self.assertEqual(done.returncode, 2, f"args={args}\nstdout={done.stdout}\nstderr={done.stderr}")
