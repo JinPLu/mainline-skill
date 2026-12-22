@@ -22,23 +22,21 @@ When several agents and many sessions work on one project, its direction drifts.
 
 A shortened example from a made-up project:
 
-```markdown
-# Mainline
-**Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge."
-
-## What we want to give the field (changes only on the user's word)
-**Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.
-**Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.
-**Contributions**: (1) how doubted changes get merged anyway (assumed); (2) a test of whether a model can pick the one doubt that matters (assumed)
-**Drop it if**: the gap disappears once changes are matched by size and repository.
-**What counts here**: "I care about what really hurts maintainers, not about a clean number."
-
-## How we are testing it (moves with the evidence)
-**Bet**: The doubts raised in review point at the cause of the later revert.
-**Check**: Two people label 100 reverted changes, no GPU. If most doubts fit, test the model; if not, drop the idea.
-
-**Ruled out**: naming comments only: "Can code review really shrink to naming?"
-```
+> **Mainline**<br>
+> **Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge."
+>
+> ***What we want to give the field (changes only on the user's word)***<br>
+> **Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.<br>
+> **Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.<br>
+> **Contributions**: (1) how doubted changes get merged anyway (assumed); (2) a test of whether a model can pick the one doubt that matters (assumed)<br>
+> **Drop it if**: the gap disappears once changes are matched by size and repository.<br>
+> **What counts here**: "I care about what really hurts maintainers, not about a clean number."
+>
+> ***How we are testing it (moves with the evidence)***<br>
+> **Bet**: The doubts raised in review point at the cause of the later revert.<br>
+> **Check**: Two people label 100 reverted changes, no GPU. If most doubts fit, test the model; if not, drop the idea.
+>
+> **Ruled out**: naming comments only: "Can code review really shrink to naming?"
 
 ## Quick Start
 
