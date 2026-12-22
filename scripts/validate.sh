@@ -21,6 +21,16 @@ version = (root / "VERSION").read_text(encoding="utf-8").strip()
 if not re.fullmatch(r"\d+\.\d+\.\d+", version):
     raise SystemExit(f"VERSION must be semver, got: {version!r}")
 
+for name in ("CHANGELOG.md", "CHANGELOG_ZH.md"):
+    newest = re.search(r"^## \[v(\d+\.\d+\.\d+)\]", (root / name).read_text(encoding="utf-8"), re.M)
+    if not newest or newest.group(1) != version:
+        raise SystemExit(f"{name}: newest entry must be v{version}")
+
+for doc in sorted(root.glob("*.md")):
+    for target in re.findall(r"\]\(([^)\s]+)\)", doc.read_text(encoding="utf-8")):
+        if "://" not in target and not target.startswith("#") and not (root / target.split("#")[0]).exists():
+            raise SystemExit(f"{doc.name}: broken link {target}")
+
 skill_dir = root / "skills" / "mainline"
 files = sorted(p.relative_to(skill_dir).as_posix() for p in skill_dir.rglob("*") if p.is_file())
 if files != ["SKILL.md"]:

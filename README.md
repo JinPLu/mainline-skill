@@ -1,60 +1,112 @@
 # Mainline Skill
 
-和你一起把项目主线谈出来、定下来、守住。主线由你选定，写成一句可证伪的主张，存在项目的 `docs/project/MAINLINE.md` 里，之后每个会话、每个宿主（Antigravity、Codex、Claude Code、Cursor）都从这里接着做。
+**English** | [简体中文](README_ZH.md)
 
-仓库另带一份常驻全局策略，承载跨项目的协作偏好与项目记忆约定。规划、工具调用、子代理与权限都交给宿主，这里不安装子代理、Hook 或项目样板块。
+[![Release](https://img.shields.io/github/v/release/JinPLu/mainline-skill?label=Release&color=111827)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor-2563EB)](#quick-start)
 
-仓库内每一项设计均按同一顺序取舍：**必要 → 简洁 → 原生能力 → 人机交互**。
+**Work out what your project is really betting on, write it down, and keep every AI session building on it.**
 
-## 双文件架构
+When several agents and many sessions work on one project, its direction drifts. Each new session proposes a different thesis, an idea you rejected comes back under another name, and one failed experiment is taken as a reason to start over. **Mainline (`mainline`)** is an agent skill that settles the direction with you and keeps it in one short file, `docs/project/MAINLINE.md`, which every later session reads first.
 
-- **[`policy/global.md`](policy/global.md)**：常驻策略，写入宿主全局规则文件的 `MAINLINE_GLOBAL` 托管块（块外规则文字不动）。承载在 Skill 加载之前、以及长会话上下文压缩（compaction）之后仍须保持生效的全局偏好与项目记忆不变量。
-- **[`skills/mainline/SKILL.md`](skills/mainline/SKILL.md)**：单文件 Skill，安装至宿主全局 Skill 目录，在寻找、敲定、守住或更换项目主线时加载：方向未定时保持发散并给出可对比的候选，由用户选定后写成 `docs/project/MAINLINE.md` 里一句可证伪的主张。复查交给 [`clear-eyed-*`](https://github.com/JinPLu/clear-eyed-skills)，无人值守任务书交给 [`long-run`](https://github.com/JinPLu/long-run-skill)，三者共读这一个文件。
+## What It Does
 
-## 安装与维护
+- **You choose, the agent tests.** The insight and the contributions change only on your word. The agent runs and replaces the tests underneath, within the spending you approved.
+- **Your rejections are kept.** From the first conversation, your criteria and objections are recorded in your own words, and later ideas are checked against them.
+- **You get real options.** While the direction is open, you see two or three candidates side by side: what the field gets, what is new beside the closest work, what would end the idea, and what finding out costs.
+- **A failed test does not topple the project.** It usually ends that test. The insight falls only when the condition you agreed on is met.
+- **Sessions carry on instead of starting over.** With no new evidence and no new word from you, the candidates and the recommendation stay as they are.
 
-```bash
+## What the File Looks Like
+
+A shortened example from a made-up project:
+
+```markdown
+# Mainline
+**Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge."
+
+## What we want to give the field (changes only on the user's word)
+**Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.
+**Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.
+**Contributions**: (1) how doubted changes get merged anyway (assumed); (2) a test of whether a model can pick the one doubt that matters (assumed)
+**Drop it if**: the gap disappears once changes are matched by size and repository.
+**What counts here**: "I care about what really hurts maintainers, not about a clean number."
+
+## How we are testing it (moves with the evidence)
+**Bet**: The doubts raised in review point at the cause of the later revert.
+**Check**: Two people label 100 reverted changes, no GPU. If most doubts fit, test the model; if not, drop the idea.
+
+**Ruled out**: naming comments only: "Can code review really shrink to naming?"
+```
+
+## Quick Start
+
+You need `bash` and `python3`, with no other dependencies.
+
+```sh
 git clone https://github.com/JinPLu/mainline-skill.git
 cd mainline-skill
-
-# 安装到指定宿主或全部四宿主（--link 使用软链跟踪本仓库）
-./install.sh agy codex
-./install.sh --link all
-
-# 刷新本机已启用的宿主（保持各自 copy / link 模式）
-./install.sh refresh
-
-# 卸载指定宿主（仅移除 `mainline` Skill 与策略托管块）
-./install.sh uninstall claude
-
-# 输出或复制全局策略块（用于手动粘贴至 Cursor User Rules）
-./install.sh policy --clipboard
+./install.sh claude codex    # or: agy, cursor, all
 ```
 
-从 2026-12-22 之前的版本升级时，先用旧版本运行 `./install.sh uninstall all`，再更新并安装，否则宿主里会留下旧规则块。
+Then talk about direction in your own words, or start a message with `/mainline` (`$mainline` in Codex):
 
-| 宿主 | 目标名 | Skill 目录 | 全局策略位置 |
-| :--- | :--- | :--- | :--- |
-| Antigravity | `antigravity` / `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
-| Codex | `codex` | `~/.agents/skills/` | `$CODEX_HOME/AGENTS.md`（默认 `~/.codex/AGENTS.md`） |
+```text
+# Direction still open
+/mainline Read our notes and results, tell me what we are really betting on, and give me candidates to choose from
+
+# Many scattered discussions
+/mainline Pick up the earlier rounds, organize them by contribution, and record what I rejected and why
+
+# After an overnight run
+/mainline Last night's training showed no gain. Does that change the direction or only the test?
+```
+
+### What Gets Installed
+
+| Part | Where it goes | What it does |
+| --- | --- | --- |
+| [The skill](skills/mainline/SKILL.md) | The host's skill folder | Loads when a project's direction is being found, questioned, settled, or changed. |
+| [Working agreements](policy/global.md) | A marked block in the host's global instruction file | Always on. Asks agents to read the mainline file before proposing a direction, and sets general working preferences. |
+
+> **Read the working agreements before you install.** They are the maintainer's own preferences and apply to every project on the host. One of them asks agents to reply in Chinese. Edit [`policy/global.md`](policy/global.md) first, or install only the skill: `cp -R skills/mainline ~/.claude/skills/`.
+
+| Host | Name | Skill folder | Global instruction file |
+| --- | --- | --- | --- |
 | Claude Code | `claude` | `~/.claude/skills/` | `~/.claude/CLAUDE.md` |
-| Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard` 后粘贴至 `Settings → Rules → User Rules` |
+| Codex | `codex` | `~/.agents/skills/` | `~/.codex/AGENTS.md` |
+| Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
+| Cursor | `cursor` | `~/.cursor/skills/` | Run `./install.sh policy --clipboard`, then paste into `Settings → Rules → User Rules` |
 
-目标目录若存在不是由本安装器写入的同名 `mainline`，安装器默认拒绝覆盖；确认接管时附加 `--force`。
+The installer changes only its own skill folder and the block between its markers. It refuses to overwrite a `mainline` skill it did not install unless you pass `--force`.
 
-## 诊断与校验
+<details>
+<summary>Update, link, check, or uninstall</summary>
 
-```bash
-# 只读检查各宿主安装一致性（若当前目录存在 docs/project/ 会一并检查其入口链接）
-./install.sh doctor
-
-# 显式检查任意项目的 docs/project/ 入口链接（支持 --json）
-./install.sh doctor --project /path/to/project --json
-
-# 运行行为测试与校验套件
-./scripts/validate.sh
+```sh
+git pull && ./install.sh refresh        # update the hosts already set up
+./install.sh --link all                 # symlink the skill, so it follows this checkout
+./install.sh doctor                     # read-only check of every host
+./install.sh doctor --project PATH      # also check the links in a project's docs/project/README.md
+./install.sh uninstall claude           # remove the skill and the marked block
 ```
 
-`doctor` 为纯只读诊断：核对各已启用宿主的 Skill 与全局策略块是否与当前仓库一致，并在检测到 `docs/project/` 时校验 `README.md` 中的本地 Markdown 链接可达性。
+**Upgrading from 4.x:** the skill, the block markers, and the project folder were all renamed. Run `./install.sh uninstall all` with the old version first, then update and install. In Cursor, delete the old block from User Rules by hand. Project notes now live in `docs/project/`, so move yours there.
 
-[MIT License](LICENSE)
+</details>
+
+## Works Great With
+
+- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) review the work against the mainline file and may dispute the insight itself.
+- [**Long Run Skill**](https://github.com/JinPLu/long-run-skill) hands a settled direction to an agent overnight, taking its purpose, drop condition, and ruled-out ideas from the file.
+
+A typical round is `clear-eyed-deep-review` → **`mainline`** → `long-run` → review again. Each one also works on its own.
+
+## Why You Make the Choice
+
+Anthropic reports that Claude can match or outperform skilled humans at a well-specified experiment, while [large gaps remain in choosing goals](https://www.anthropic.com/institute/recursive-self-improvement). On [TASTE](https://alignment.anthropic.com/2026/taste/), a benchmark of 92 pairs of AI safety research proposals, the best model agreed with experienced researchers 60% of the time, against an estimated 77% for the researchers themselves. The skill therefore treats "yes, this can be settled" from a model as weak evidence and leaves the decision to you.
+
+## More
+
+See [What's New](CHANGELOG.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), and [MIT License](LICENSE).

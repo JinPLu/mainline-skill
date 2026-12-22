@@ -139,8 +139,8 @@ class RefreshAndUninstallTests(InstallerCase):
         self.cli_ok("--link", "agy", checkout=older)
         self.cli_ok("--copy", "codex", checkout=older)
 
-        # Refresh from the current checkout (4.0.0): agy stays a symlink (retargeted to ROOT),
-        # codex stays a copy updated to 4.0.0, claude & cursor remain uninstalled.
+        # Refresh from the current checkout: agy stays a symlink (retargeted to ROOT),
+        # codex stays a copy updated to the current version, claude & cursor remain uninstalled.
         self.cli_ok("refresh")
 
         agy_skill = self.home / ".gemini" / "config" / "skills" / "mainline"
