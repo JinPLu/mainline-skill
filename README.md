@@ -6,16 +6,17 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor-2563EB)](#quick-start)
 
-**Work out what your project is really betting on, write it down, and keep every AI session building on it.**
+**Work out what your project really wants to give, write it down, and keep every AI session building on it.**
 
 When several agents and many sessions work on one project, its direction drifts. Each new session proposes a different thesis, an idea you rejected comes back under another name, and one failed experiment is taken as a reason to start over. **Mainline (`mainline`)** is an agent skill that settles the direction with you and keeps it in one short file, `docs/project/MAINLINE.md`, which every later session reads first.
 
 ## What It Does
 
-- **You choose, the agent tests.** The insight and the contributions change only on your word. The agent runs and replaces the tests underneath, within the spending you approved.
+- **You choose, the agent tests.** The problem, the insight and the contributions change only on your word. The agent tests the claims they rest on, within the spending you approved, and proposes a better insight when the evidence calls for one.
 - **Your rejections are kept.** From the first conversation, your criteria and objections are recorded in your own words, and later ideas are checked against them.
-- **You get real options.** While the direction is open, you see two or three candidates side by side: what the field gets, what is new beside the closest work, what would end the idea, and what finding out costs.
-- **A failed test does not topple the project.** It usually ends that test. The insight falls only when the condition you agreed on is met.
+- **You get real options.** While the direction is open, you see two or three candidates side by side: the insight in one sentence, what the field gets, what is new beside the closest work, and what would end the idea.
+- **Answers start from the mainline.** Ask where things stand and you get what the project wants to give, which claims hold, failed or are untested, and what that changes, before any experiment detail.
+- **A failed claim leads to a better idea, not a smaller one.** The agent goes back to real use, the open questions in the field and your own results, and proposes a replacement worth at least as much, instead of trimming the wording or tuning on.
 - **Sessions carry on instead of starting over.** With no new evidence and no new word from you, the candidates and the recommendation stay as they are.
 
 ## What the File Looks Like
@@ -28,13 +29,18 @@ A shortened example from a made-up project:
 > ***What we want to give the field (changes only on the user's word)***<br>
 > **Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.<br>
 > **Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.<br>
-> **Contributions**: (1) how doubted changes get merged anyway (assumed); (2) a test of whether a model can pick the one doubt that matters (assumed)<br>
-> **Drop it if**: the gap disappears once changes are matched by size and repository.<br>
+> **Contributions**: (1) an account of how doubted changes get merged anyway, for maintainers who set review rules; (2) a public test of whether a model can pick the one doubt that matters<br>
 > **What counts here**: "I care about what really hurts maintainers, not about a clean number."
 >
-> ***How we are testing it (moves with the evidence)***<br>
-> **Bet**: The doubts raised in review point at the cause of the later revert.<br>
-> **Check**: Two people label 100 reverted changes, no GPU. If most doubts fit, test the model; if not, drop the idea.
+> ***What it rests on (moves with the evidence)***
+>
+> | Claim, the most important first | Now | Strongest evidence | If it falls |
+> | --- | --- | --- | --- |
+> | The doubts raised in review point at the cause of the later revert | untested | none yet | the insight ends |
+> | Doubted changes get reverted more often | holds | twice as often in 40 repositories | doubts are only noise |
+> | Size and repository do not explain it | untested | none yet | study large changes instead |
+>
+> **Next**: two people label 100 reverted changes for the first claim, no GPU.
 >
 > **Ruled out**: naming comments only: "Can code review really shrink to naming?"
 
