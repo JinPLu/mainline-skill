@@ -15,7 +15,8 @@ When several agents and many sessions work on one project, its direction drifts.
 - **You choose, the agent tests.** The problem, the insight and the contributions change only on your word. The agent tests the claims they rest on, within the spending you approved, and proposes a better insight when the evidence calls for one.
 - **Your rejections are kept.** From the first conversation, your criteria and objections are recorded in your own words, and later ideas are checked against them.
 - **You get real options.** While the direction is open, you see two or three candidates side by side: the insight in one sentence, what the field gets, what is new beside the closest work, and what would end the idea.
-- **Answers start from the mainline.** Ask where things stand and you get what the project wants to give, which claims hold, failed or are untested, and what that changes, before any experiment detail.
+- **Answers start from the mainline.** Ask where things stand and you get what the project wants to give, where each contribution stands, which claims hold, failed or are untested, and what that changes, before any experiment detail.
+- **Stage handoffs say what you get.** Before spending compute or handing a stage to another session or team, the agent states what asset or public score lands, which claim and contribution it serves, what scope is locked, and what it costs — or recommends not running if the setup cannot tell the options apart.
 - **A failed claim leads to a better idea, not a smaller one.** The agent goes back to real use, the open questions in the field and your own results, and proposes a replacement worth at least as much, instead of trimming the wording or tuning on.
 - **Sessions carry on instead of starting over.** With no new evidence and no new word from you, the candidates and the recommendation stay as they are.
 
@@ -28,9 +29,14 @@ A shortened example from a made-up project:
 >
 > ***What we want to give the field (changes only on the user's word)***<br>
 > **Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.<br>
-> **Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.<br>
-> **Contributions**: (1) an account of how doubted changes get merged anyway, for maintainers who set review rules; (2) a public test of whether a model can pick the one doubt that matters<br>
-> **What counts here**: "I care about what really hurts maintainers, not about a clean number."
+> **Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.
+>
+> | Contribution slot | New or reused | Who uses it and for what | Public measure |
+> | --- | --- | --- | --- |
+> | Empirical study | **New**: how doubted changes get merged | Maintainers setting review rules | Revert ratio across 40 repos (verified) |
+> | Benchmark & alerter | Reuses public PR parser; **New**: revert-linked signal | Teams testing or running review bots | Recall at fixed alert rate (unchecked) |
+>
+> **What counts here**: "I care about what really hurts maintainers, not about a clean number." ([full quotes](CONTRIBUTING.md))
 >
 > ***What it rests on (moves with the evidence)***
 >
@@ -40,7 +46,7 @@ A shortened example from a made-up project:
 > | Doubted changes get reverted more often | holds | twice as often in 40 repositories | doubts are only noise |
 > | Size and repository do not explain it | untested | none yet | study large changes instead |
 >
-> **Next**: two people label 100 reverted changes for the first claim, no GPU.
+> **Next** — **What you get**: 100 labeled reverts answering whether doubts match revert causes (usable either way as the benchmark seed) · **Claim and line**: claim 1, ≥50% match to proceed · **Locked scope**: logic and safety doubts included, not naming only · **Cost**: two people, half a day, no GPU.
 >
 > **Ruled out**: naming comments only: "Can code review really shrink to naming?"
 
