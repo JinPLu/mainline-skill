@@ -102,7 +102,7 @@ git pull && ./install.sh refresh        # 更新已装好的宿主
 ./install.sh uninstall claude           # 移除技能和标记区块
 ```
 
-**从 4.x 升级：** 技能名、区块标记和项目目录都改了名。先用旧版本运行 `./install.sh uninstall all`，再更新并安装。Cursor 的旧区块要在 User Rules 里手动删除。项目记录现在放在 `docs/project/`，原有的记录请移过去。
+**从改名前的旧版升级：** 技能名、区块标记和项目目录都改了名。先用旧检出目录运行 `./install.sh uninstall all`，再更新并安装。Cursor 的旧区块要在 User Rules 里手动删除。项目记录现在放在 `docs/project/`，原有的记录请移过去。
 
 </details>
 

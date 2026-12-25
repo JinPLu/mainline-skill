@@ -102,7 +102,7 @@ git pull && ./install.sh refresh        # update the hosts already set up
 ./install.sh uninstall claude           # remove the skill and the marked block
 ```
 
-**Upgrading from 4.x:** the skill, the block markers, and the project folder were all renamed. Run `./install.sh uninstall all` with the old version first, then update and install. In Cursor, delete the old block from User Rules by hand. Project notes now live in `docs/project/`, so move yours there.
+**Upgrading from a pre-rename checkout:** the skill, the block markers, and the project folder were all renamed. Run `./install.sh uninstall all` with the old checkout first, then update and install. In Cursor, delete the old block from User Rules by hand. Project notes now live in `docs/project/`, so move yours there.
 
 </details>
 

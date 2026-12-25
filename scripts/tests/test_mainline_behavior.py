@@ -135,7 +135,7 @@ class RefreshAndUninstallTests(InstallerCase):
         empty_refresh = self.cli("refresh")
         self.assertEqual(empty_refresh.returncode, 1)
 
-        older = self.checkout_copy("3.9.0")
+        older = self.checkout_copy("0.1.0")
         self.cli_ok("--link", "agy", checkout=older)
         self.cli_ok("--copy", "codex", checkout=older)
 
