@@ -109,7 +109,7 @@ git pull && ./install.sh refresh        # 更新已装好的宿主
 ./install.sh uninstall claude           # 移除技能和标记区块
 ```
 
-`doctor` 只读检查 `docs/project/` 下已有入口的本地 Markdown 链接。`MAINLINE.md` 和 `README.md` 有一份即可，两份都有就都检查。主线页超过任一上限或不足两张表时会给出警告。
+`doctor` 从 `docs/project/` 下各入口页所在目录检查本地 Markdown 链接，全程只读。`MAINLINE.md` 和 `README.md` 有一份即可，两份都有就都检查。链接同目录的裁定记录时，目标路径写 `DECISIONS.md` 即可。主线页超过任一上限或不足两张表时会给出警告。
 
 **从改名前的旧版升级：** 技能名、区块标记和项目目录都改了名。先用旧检出目录运行 `./install.sh uninstall all`，再更新并安装。Cursor 的旧区块要在 User Rules 里手动删除。项目记录现在放在 `docs/project/`，原有的记录请移过去。
 

@@ -109,7 +109,7 @@ git pull && ./install.sh refresh        # update the hosts already set up
 ./install.sh uninstall claude           # remove the skill and the marked block
 ```
 
-`doctor` checks local Markdown links in each existing `docs/project/` entry (`MAINLINE.md` or `README.md`). Either one suffices. It warns if the mainline exceeds either limit or has fewer than two tables. It makes no changes.
+`doctor` checks local Markdown links from each existing `docs/project/` entry (`MAINLINE.md` or `README.md`). Either one suffices. Use `DECISIONS.md` as the link target for a file beside the entry. The check warns if the mainline exceeds either limit or has fewer than two tables. It makes no changes.
 
 **Upgrading from a pre-rename checkout:** the skill, the block markers, and the project folder were all renamed. Run `./install.sh uninstall all` with the old checkout first, then update and install. In Cursor, delete the old block from User Rules by hand. Project notes now live in `docs/project/`, so move yours there.
 

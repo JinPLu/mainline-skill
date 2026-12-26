@@ -766,8 +766,7 @@ def check_project(project: Path) -> list[dict]:
 
         lines = markdown_lines(text)
         for ref in extract_local_md_links(lines):
-            base = project if ref.startswith("docs/project/") else entry.parent
-            target = (base / ref).resolve()
+            target = (entry.parent / ref).resolve()
             if target.is_file():
                 continue
             if link_targets_ephemeral_area(project, target):

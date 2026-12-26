@@ -316,7 +316,7 @@ class DoctorTests(InstallerCase):
             project / "docs" / "project" / "README.md",
             "# State\n\n"
             "- [Topic](discussions/topic.md#top)\n"
-            "- [Repo relative](docs/project/discussions/topic.md)\n"
+            "- [Via project root](../../docs/project/discussions/topic.md)\n"
             "- [Cleaned run](../../outputs/exp-01/README.md)\n"
             "- [Web](https://example.com/doc.md)\n"
             "- `[Inline](missing.md)`\n"
@@ -343,7 +343,7 @@ class DoctorTests(InstallerCase):
 
     TABLES = "| A | B |\n|:---|---:|\n| C | D |\n\nE | F\n---|---\nG | H\n"
 
-    def test_mainline_alone_accepts_project_and_entry_relative_links(self) -> None:
+    def test_mainline_resolves_sibling_and_parent_links_from_the_page(self) -> None:
         project = self.temp_dir("project")
         docs = project / "docs" / "project"
         self.write(project / "experiment-logs" / "foo.md", "# Result\n")
@@ -351,8 +351,27 @@ class DoctorTests(InstallerCase):
         self.write(
             docs / "MAINLINE.md",
             self.TABLES + "\n[Result](../../experiment-logs/foo.md#score)\n"
-            "[Local](DECISIONS.md) [Root](docs/project/DECISIONS.md)\n",
+            "[Local](DECISIONS.md)\n",
         )
+        code, report = self.doctor_json("--project", str(project))
+        self.assertEqual(code, 0)
+        self.assertEqual(report["projects"][0]["findings"], [])
+
+    def test_project_prefix_is_relative_to_each_page_even_if_a_root_match_exists(self) -> None:
+        project = self.temp_dir("project")
+        docs = project / "docs" / "project"
+        self.write(docs / "DECISIONS.md", "# Choices\n")
+        for name in ("MAINLINE.md", "README.md"):
+            self.write(docs / name, self.TABLES + "[Choice](docs/project/DECISIONS.md)\n")
+        before = snapshot(project)
+        code, report = self.doctor_json("--project", str(project))
+        self.assertEqual(code, 1)
+        self.assertCountEqual(
+            [(Path(f["path"]).name, f["check"]) for f in report["projects"][0]["findings"]],
+            [("MAINLINE.md", "dead-link"), ("README.md", "dead-link")],
+        )
+        self.assertEqual(before, snapshot(project))
+        self.write(docs / "docs" / "project" / "DECISIONS.md", "# Nested choices\n")
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 0)
         self.assertEqual(report["projects"][0]["findings"], [])
