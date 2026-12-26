@@ -337,6 +337,10 @@ def is_owned_skill_dir(dest: Path) -> bool:
 
 def preflight_skill_dest(dest: Path, force: bool) -> None:
     check_writable_dir(dest.parent, f"skill root {dest.parent}")
+    # Resolve the parent only. A managed link to SKILL_SOURCE is refreshable.
+    target = dest.parent.resolve() / dest.name
+    if target == SKILL_SOURCE or target in SKILL_SOURCE.parents or SKILL_SOURCE in target.parents:
+        raise InstallError(f"installation overlaps the source: {dest}")
     if not dest.exists() and not dest.is_symlink():
         return
     if force:

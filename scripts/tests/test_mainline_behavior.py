@@ -120,6 +120,18 @@ class OwnershipAndPreflightTests(InstallerCase):
         self.assertFalse((custom / "notes.md").exists())
         self.assertTrue((custom / ".mainline-version").is_file())
 
+    def test_force_never_replaces_own_source_via_parent_alias(self) -> None:
+        checkout = self.checkout_copy("1.0.0")
+        home = self.home / ".gemini"
+        home.mkdir()
+        (home / "config").symlink_to(checkout, target_is_directory=True)
+        before = snapshot(checkout)
+        failed = self.cli("--force", "codex", "agy", checkout=checkout)
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("overlaps the source", failed.stderr)
+        self.assertEqual(snapshot(checkout), before)
+        self.assertFalse((self.home / ".agents").exists())
+
     def test_multi_host_preflight_aborts_before_any_partial_write(self) -> None:
         # Corrupt Claude's policy markers and confirm `all` writes nothing to Antigravity or Codex.
         self.write(self.home / ".claude" / "CLAUDE.md", f"{POLICY_START}\nunclosed\n")

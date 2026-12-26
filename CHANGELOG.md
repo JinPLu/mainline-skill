@@ -4,6 +4,12 @@
 
 User-facing release notes for **Mainline (`mainline`)**, an agent skill that settles a project's direction with you and keeps every session building on it.
 
+## [v0.8.0] — 2026-12-27
+
+The shorter skill keeps the research and system contribution tables, the order of evidence checks, independent review and the user's vetoes. A new [decision test](evals/decisions.md) scores the choice, skill activation and document structure separately. The installer refuses a destination that points back into the source tree, even with `--force`.
+
+**Checks.** All 19 isolated-home tests and the document checks passed. In a small Codex pilot, one control read the installed skill outside the fixture and was excluded. In the repeat, all three groups caught omitted crashes and preserved offline recovery. Both skill versions produced the two mainline tables. The draft fell from 67 lines to 39, within the 55-line limit. Neither version loaded for a one-line translation. This sample cannot establish a decision-quality gain, cross-session recall or behavior on other hosts.
+
 ## [v0.7.0] — 2026-12-27
 
 A flat, unordered contribution table still let agents jump straight to bolted-on model heads, multi-loss cocktails or custom metrics before checking whether the benchmark ruler or zero-training harness ceiling was broken — while non-paper engineering projects had only a one-line footnote at the bottom of the skill. This release turns contribution planning into an ordered causal workflow across both research/paper and engineering/system projects, keeping the existing 55-line, 2,000-character two-table file backward-compatible.

@@ -19,15 +19,15 @@ When several agents and many sessions work on one project, its direction drifts.
 - **Stage handoffs say what you get.** Before spending compute or handing a stage to another session or team, the agent states what asset or public score lands, which claim and contribution it serves, what scope is locked, and what it costs — or recommends not running if the setup cannot tell the options apart.
 - **A failed claim leads to a better idea, not a smaller one.** The agent goes back to real use, the open questions in the field and your own results, and proposes a replacement worth at least as much, instead of trimming the wording or tuning on.
 - **You can compare new interpretations.** Untested ideas and your responses stay visible alongside any new reading that explains more of the same evidence.
-- **Build contributions up the causal ladder, not out of tricks.** Each mainline tags `Mode: research | system | hybrid` beside its status (optional on older files): `research`/`hybrid` projects list all five workflow-ordered slots (`Benchmark` → `Harness` → `Data infra` → `Training strategy` → `Model design`) and `system` projects list all four delivery slots (`Verifier & contract` → `Core engine` → `Interface & workflow` → `Rollout & reliability`), keeping 1–2 slots genuinely new, marking untouched rows as explicit reuse, and locking the ruler and zero-training or off-the-shelf ceiling before adding mechanisms.
-- **Cross-checks find blind spots without defensive retreat.** Before settling, pivoting, or reconciling another session's critique, a fresh read-only subagent checks denominators, simple rivals, and primary neighbor texts (with `clear-eyed-reading`) — filling scouting gaps and reusing solved parts instead of narrowing the goal or stacking patches.
+- **Check the evidence before investing.** Research and hybrid projects use public baselines. Systems projects start from the real workload. The file shows what is new, what you reuse and when an existing tool suffices.
+- **Get an independent read on major decisions.** A reviewer checks the original evidence. The main session resolves disagreements and flags missing checks.
 
 ## What the File Looks Like
 
 Both open and chosen directions use the same two tables within 55 lines and 2,000 visible non-whitespace characters. Here is a shortened example from a made-up project.
 
 > **Mainline**<br>
-> **Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge."
+> **Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge." · **Mode**: research
 >
 > ***What we want to give the field (changes only on the user's word)***<br>
 > **Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.<br>
@@ -35,8 +35,11 @@ Both open and chosen directions use the same two tables within 55 lines and 2,00
 >
 > | Contribution slot | New or reused | Who uses it and for what | Public measure |
 > | --- | --- | --- | --- |
-> | Empirical study | **New**: how doubted changes get merged | Maintainers setting review rules | Revert ratio across 40 repos (verified) |
-> | Benchmark & alerter | Reuses public PR parser; **New**: revert-linked signal | Teams testing or running review bots | Recall at fixed alert rate (unchecked) |
+> | Benchmark | **New** samples linking concerns to revert causes | Maintainers evaluating alerts | Recall at fixed alert rate (unchecked) |
+> | Harness | Reuse the public PR parser | Researchers replaying reviews | Revert rates across 40 repos (verified) |
+> | Data infra | Reuse repository history | Annotators checking discussions | Event match rate (unchecked) |
+> | Training strategy | Reuse off-the-shelf models | Researchers running a baseline | No training required |
+> | Model / interface design | Reuse native scoring | Maintainers comparing rankings | Interface replay (unchecked) |
 >
 > **What counts here**: "I care about what really hurts maintainers, not about a clean number."
 >
@@ -53,6 +56,8 @@ Both open and chosen directions use the same two tables within 55 lines and 2,00
 > **Ruled out**: naming comments only: "Can code review really shrink to naming?"
 
 ## Quick Start
+
+Use `$mainline` in Codex or `/mainline` in Claude Code and Antigravity for explicit selection. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) includes only names and paths in the initial list by default.
 
 You need `bash` and `python3`, with no other dependencies.
 

@@ -19,6 +19,8 @@ Every part of this repository passes four checks, in this order: it is necessary
 git diff --check
 ```
 
+Use the [decision and routing cases](evals/decisions.md) to compare no skill, a released tag and the candidate under the same conditions. Score the decision separately from the document structure.
+
 When the skill's wording changes, compare the old and new versions on a small made-up project, in fresh sessions: propose a direction, have the user reject it, then continue in a new session. Read what was written to `MAINLINE.md` and whether the rejected idea comes back. A single run varies a lot, so repeat it.
 
 When behavior or commands change, update both READMEs, both changelogs, and `VERSION` together.

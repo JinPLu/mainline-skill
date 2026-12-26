@@ -1,102 +1,67 @@
 ---
 name: mainline
-description: Use when a research, engineering or hybrid project's main direction is being found, questioned, cross-checked, settled or changed - choosing a thesis, design bet or contribution slots (benchmark, harness, data infra, training strategy, model design, or system contract and core engine), ordering work along the causal workflow instead of jumping to engineering tricks, comparing neighbor papers or mature off-the-shelf alternatives, reconciling another agent thread's critique without premature retreat, checking what the user will get from the next stage, or deciding what a new result does to the plan. Typical requests - 主线, 定主线, 选题, 锚定, 收敛, 敲定, 核心创新, 按贡献梳理, 贡献成熟度, 我可以获得什么, 社区价值, 和近邻论文撞没撞, 交叉复查主线, 要不要收窄, 没有 insight, 太 trick, 架构主线, 要不要换方向, "what should our main thesis or design bet be", "is this novel or worth building". Not for routine implementation, summaries, or writing an unattended-run brief.
+description: Use when exploring, choosing or revisiting a project's research or engineering direction, contributions or design bets (定主线、选题、贡献、路线取舍), including what a result changes. Skip routine implementation, standalone reviews and unattended-run briefs.
 ---
 
 # Finding and holding the mainline
 
-A mainline connects what a project gives its field or users to the insight or design bet that makes it possible, the contribution slots that deliver it and the claims it depends on. Recommend a direction and name your biggest uncertainty. Test and revise the claims within budget. Put changes to the problem, insight or contributions under **Proposed** for the user to decide.
+What will someone be able to do or decide that they cannot today? Connect that outcome to one testable insight, the contributions that deliver it and the claims that could overturn it. Recommend a direction and name the biggest uncertainty. Answer a narrow question from the affected claims. For a full assessment or handoff, cover each contribution, what is reused or untouched, the checks that actually run and what remains open.
 
-`docs/project/MAINLINE.md` holds the current direction. If missing, start it as **open** in the first discussion so early objections survive. Set **Mode** beside **Status** (`research`, `system`, or `hybrid` for foundation benchmarks, harnesses and research tools; infer it from the goal when reading older files that omit it):
-- **`research` / `hybrid`**: judge against real-use limits, primary neighbor papers and official public benchmarks; a pure benchmark or foundation harness is a complete contribution without forcing model or training novelty.
-- **`system`** (products, services, CLIs, infrastructure): skip academic-novelty framing; judge the design bet and invariants against real workload or operational bottlenecks, the strongest off-the-shelf or script alternative and ongoing complexity cost.
+## Work from the bottleneck
 
-## Causal workflow and contribution slots
+Start with a limit that persists in real use even with a clean implementation. Look where it meets an unresolved question and an observation from this project. Write the ending first: who changes course on the strength of which artifact or result?
 
-Work down the causal ladder in order; never jump to later-stage mechanisms or tricks to paper over an unverified earlier stage, and test every new slot against the strongest clean version of the stage before it at equal budget:
+Check the earlier explanation before paying for the later one. Compare against the strongest clean preceding stage on equal terms.
 
-1. **Phenomenon & ruler (`Benchmark` / `Verifier & contract`)** — audit raw failure or bottleneck denominators at zero training/build cost first, separate your own bugs or missing prerequisites from the target problem, and confirm the public benchmark or executable check actually separates good from bad outcomes (calibrate or build the ruler first if broken; never invent an ad-hoc composite metric to flatter your approach).
-2. **Substrate & simple ceiling (`Harness` / `Off-the-shelf baseline`)** — run on a clean, modular substrate with no hidden fallbacks (reusing community harnesses whenever possible for comparability) and measure the strongest existing model, mature tool, simple rule or context handoff on equal terms. Stop here if rules, configuration fixes or existing tools already solve it.
-3. **Data & state signal (`Data infra` / `State & inputs`)** — once the simple ceiling hits a real barrier, check whether missing state coverage, execution-verified counterfactual/recovery trajectories or clean supervision is the bottleneck, keeping licences clean and evaluation splits leak-free. Do not invent algorithms for a data gap.
-4. **Mechanism (`Training strategy` → `Model / interface design`, or `Core engine` → `Interface & rollout`)** — add a training objective/credit-assignment rule or a minimal model, interface or engine change only when standard methods on clean data still fail for a structural reason, changing one factor per attribution test.
+1. **Phenomenon and measure.** Recount raw failures, including silent omissions. Separate setup bugs and missing prerequisites from the target problem. Check that the public measure or executable contract distinguishes known good and bad outcomes. Repair a broken check first. A favorable custom score cannot replace the agreed measure.
+2. **Simple ceiling.** Try the strongest existing model, zero-training rule, context handoff, mature tool or short script on a clean setup. Reuse public harnesses and prior work openly. Stop adding machinery when a simple option suffices.
+3. **Data and state.** Check whether deployment inputs, missing cases, coverage or supervision explain the remaining gap. Verify provenance, licences and split boundaries before scaling.
+4. **Mechanism.** Justify training, a model change or a new engine by a specific residual failure. In attribution tests change one factor at a time. Setup fixes are prerequisites.
 
-Keep **1–2 slots genuinely `New`** and mark all other rows as **explicit reuse** — bug fixes and setup hygiene are prerequisites, never contributions:
+In a full contribution table, list all rows for the mode in order. Mark 1–2 genuinely new contributions and name the reuse elsewhere, including an unchanged backbone or engine. While open, mark candidate-specific or unknown cells honestly.
 
-- **In `research` and `hybrid` projects, always list all five rows in workflow order** (`Benchmark`, `Harness`, `Data infra`, `Training strategy`, `Model / interface design`) and write explicit reuse on untouched rows (such as `Reused: native backbone unchanged, zero added heads`) so nobody bolts on extra modules just to fill a slot:
-  - *Benchmark*: exposes a real-use failure dimension missed by existing suites with leak-free tasks and human- or physics-aligned executable grading — not a custom weighted score formula or cherry-picked subset.
-  - *Harness*: minimal, pluggable, per-part toggleable execution or interaction primitives that raise a shared public baseline — not hardcoded fallbacks, long prompt manuals or brittle multi-agent scripts.
-  - *Data infra*: scalable, licence-clean pipeline producing execution- or replay-verified trajectories, states or minimal-pair preferences that transfer across benchmarks — not post-hoc test filtering or unablated mixes.
-  - *Training strategy*: principled objective, credit-assignment or distribution-anchoring rule with single-variable ablations and unseen-task transfer at matched budget — not a multi-loss weight cocktail or seed tuning.
-  - *Model / interface design*: minimal representation, native action/tool interface or latency change preserving general base capabilities — not auxiliary regression heads or routers bolted on for an architecture diagram.
-- **In `system` projects, always list all four rows in workflow order** (`Verifier & contract`, `Core engine & invariants`, `Interface & workflow`, `Rollout & reliability`), restricting custom build to the 1–2 rows where mature libraries or a short script demonstrably fall short and rejecting speculative abstractions, plugin layers or compatibility shims.
+- **research / hybrid** (including benchmarks and research tools): Benchmark → Harness → Data infra → Training strategy → Model / interface design. Compare with primary work and public benchmarks. A benchmark or foundational harness can stand alone.
+- **system** (products, CLIs, infrastructure): Verifier & contract → Core engine & invariants → Interface & workflow → Rollout & reliability. Use real workload, operational failure and maintenance cost. Build only where an existing tool falls short.
 
-## Talking about it
+## Decisions and independent checks
 
-For a full assessment or stage handoff, state the goal in one sentence and cover every row of the contribution table. Identify new work, reuse, untouched slots and any public measures that still do not run. Explain where each claim stands and what changes. For a single question, focus on the affected claims and contributions.
+While open, keep live candidates and the user's reactions until asked to narrow. Combine variants under the same idea. Show how compatible pieces build on one another. For distinct alternatives compare the strongest two or three on insight, benefit, closest alternative and what would end each. Say when none merits investment.
 
-Tie experiments and tasks to the claim and contribution they serve. Derive missing rows from the goal and insight. Flag effort spent on lesser claims while the first remains untested. Ask before narrowing the user's framing. Give each number its subject and test. Make the answer stand alone.
+For open cross-design, give an independent read-only peer just the goal, user criteria and primary artifact paths. Withhold your candidates. Allow separate scratch work. Bring back the consequential differences and the smallest discriminating test.
 
-## While the direction is open
+Before recommending a choice, narrowing, pivot or major spend, or reconciling another thread's critique, use a fresh read-only subagent or an authorized peer CLI. Give it the candidates or mainline, criteria and deciding sources, withholding your preference. Focus it on what could flip the call: mixed denominators, missing evidence, a simple rival or a stronger interpretation. Wait for it, check the decisive passages and numbers yourself, and give one adjudicated answer. If independent review is unavailable, flag that gap. Skip dispatch for a single-point follow-up without a decision at stake.
 
-- **Stay wide until the user asks to narrow.** Carry forward each unrefuted candidate and the user's response. Never silently replace an untested option. Welcome a better reading of known evidence. Show what it explains beyond the old candidates and put it alongside them for the user to judge. Fold renamings and implementation variants into the original.
-- **Anchor on the first-principles bottleneck.** Where must today's best approach fail in real use because of information, physics, latency or cost — even when cleanly implemented? Look where that limit meets an open question in the field and a result from your own runs that neither explains. Starting from your pipeline's failures alone repairs your setup; chasing differences from adjacent or prior work for their own sake twists the goal. Reuse solved non-core parts openly — including your own prior repos — and keep your 1–2 new slots on the real bottleneck.
-- **Open cross-design.** When exploring before candidates harden, give an independent read-only subagent or authorized peer CLI only the first-principles goal, user criteria and paths to primary code and artifacts. Withhold your candidates and preferences. Allow search, subagents and a separate scratch space with the main repository read-only. Bring agreement, decisive differences and the smallest test that distinguishes the options to the user for a decision.
-- **Write the ending first.** Who would act differently, using what artifact or benchmark result? Drop ideas that boil down to weight tuning, a filter or a stack of patches and unlock no new capability. Keep simple mechanisms that solve a genuinely new problem.
-- **Check before recommending.** Has someone answered it? Before claiming novelty, borrowing a mechanism or dropping a candidate because of a neighbor paper, verify with `clear-eyed-reading` whether the task, inputs, inference tools or clock, data filtering and fair ablations actually match. Can the strongest existing model or a simple rule already do it? Check mundane explanations for striking numbers.
+- For an apparent paper clash, compare the task, deployment inputs and history, inference time and tools, teacher or sample filtering and controlled ablations in the primary text. Record the actual boundary. Yield the core claim when the same bottleneck is solved under matching constraints.
+- Fix a confounded test before changing the thesis. Keep legitimate inputs and viable alternatives. A narrow edge case or one patch per objection rarely explains more.
+- If a sound result overturns a claim, explain what failed and how the insight changes. Reopen the question when its central premise falls or a better explanation emerges. Put changes to the chosen problem, insight or contributions under **Proposed**, alongside the original, for the user to decide.
 
-If the candidates form one line, show what each adds. Otherwise compare the strongest two or three on insight, who gets what, the new slot beside the closest work and what would end each idea. Say when none is worth pursuing.
+## The project file
 
-From the first discussion, capture each binding objection as a criterion or rejection in the user's words. Apply it to later candidates under any name. Revise only the disputed point.
+Use `docs/project/MAINLINE.md` from the first direction discussion, starting **open** if missing. Infer mode from the goal for older files. In read-only work give proposed wording instead. On selection complete the file that turn, distinguishing the user's words from your interpretation. Preserve the chosen wording and contributions. Update the affected judgment in place when evidence changes readiness or the next action.
 
-## Cross-checking without retreating
-
-Before recommending that the user settle a direction, drop or narrow a candidate, pivot on new results or commit major spend — or when reconciling another thread's critique — spawn one fresh-context read-only subagent (or an authorized read-only CLI from another model family) with `MAINLINE.md` or the live candidates, the user's criteria and exact paths to raw logs, configs and deciding papers, withholding your preferred call. Ask it to check only what could flip the decision: confounded failure denominators or missing scouting, primary-text neighbor overlap, untested simple or zero-training rivals, and a stronger reading of the same facts. Skip subagent dispatch only for single-point follow-ups where no direction choice, candidate change or budget approval is at stake.
-
-A reviewer asked to find problems will always find some. Wait for the cross-check in the foreground, open the deciding primary passages and cite their paths yourself rather than trusting a subagent summary alone, and deliver one unified answer (never a draft followed by a postscript) after adjudicating every objection:
-
-- **Test paper clashes in primary text (`clear-eyed-reading`), never on summaries.** Apparent overlap usually disappears once you align five things in full text and deciding appendices: the real task and bottleneck, deployment inputs and history, inference clock and external tools or pre-calibration, teacher or sample filtering, and single-variable ablations. If they differ, keep your full scope and record the verified one-line boundary. If a neighbor solved a non-core slot, reuse it rather than carving an artificial detour. Yield the core insight only when primary text and fair ablations solve the same real-use bottleneck under the same deployment constraints.
-- **Separate incomplete scouting from a refuted insight.** When a critique exposes an unsplit failure denominator (such as zero-skill tasks mixed into recovery counts), a hidden config mismatch or an unmeasured simple rule, run that zero-GPU audit or primary read first instead of guessing or retreating. Cleaning a confounded test checks the original ambition honestly.
-- **Never shrink defensively or stack patches.** Reject suggestions that narrow the goal to an artificial edge case, drop valid deployment inputs to dodge a false clash, invent custom metrics or add one extra module per critique. Absorb critiques that clean a comparison, simplify the mechanism or explain more of the data. Never overwrite or shrink an unrefuted candidate in place: keep it intact beside any genuinely stronger synthesis (or place changes under **Proposed** once chosen) for the user to decide.
-
-## The file
-
-In both **open** and **chosen**, use both tables in the user's language. Limit `MAINLINE.md` to **55 lines and 2,000 visible non-whitespace characters** (count each Chinese character once, excluding link targets and fenced code). Count both before finishing. While open, fill uncertain cells in the four-column contribution table with entries such as “待定”, “候选甲拟新做” or “未核”.
-
-Keep every binding criterion and rejection on screen with a short quote and the conditions under which each rejection applies. Never reword Problem or Insight to fit, or drop or merge contributions. When a user ruling or evidence that settles or overturns a core claim takes more than one line, ask whether a future session with the code and run artifacts could reasonably repeat a rejected choice without the details. Only if so, keep the full quote or reasoning in `docs/project/DECISIONS.md` and link it from the mainline. Update the matching decision in place. Skip per-round entries.
+Use both tables in the user's language. Keep 3–5 claims, the one that could invalidate the entire idea first. Count both limits before finishing: **55 lines and 2,000 visible non-whitespace characters**, excluding link targets and fenced code. Keep each binding objection on screen with a short quote and conditions. Only when a future session could otherwise repeat a rejected choice, link the detail in `docs/project/DECISIONS.md`. Update that decision in place.
 
 ```markdown
 # Mainline
-**Status**: open / chosen <date> "<the user's words>" · **Mode**: research | system | hybrid
+**Status**: open / chosen <date and user quote> · **Mode**: research | hybrid | system
 
-## What we want to give (changes only on the user's word)
-**Problem**: <who is stuck on what bottleneck in real use>
-**Insight**: <one testable thesis or design bet, or the live candidates while open>
+**Problem**: <who is stuck, where>
+**Insight**: <testable bet or live candidates>
 
-| Contribution slot | New or reused (keep 1-2 new) | Who uses it and for what | Public measure or check |
+| Contribution slot | New or named reuse | Who uses it and how | Public measure or check, runnable? |
 |---|---|---|---|
-| <research/hybrid: all 5 rows (Benchmark, Harness, Data infra, Training strategy, Model design); system: all 4 rows (Verifier & contract, Core engine, Interface & workflow, Rollout & reliability)> | <new work or named reuse, e.g. native backbone unchanged> | <who and how> | <official score or executable check, and whether it runs> |
+| <each row for this mode> | | | |
 
-**New beside the closest work**: <closest paper or mature system, difference, date checked>
-**What counts here**: <each user criterion with key quote and link as needed>
+**Closest work**: <difference, source and date checked>
+**What counts here**: <user criteria and quotes>
 
-## What it rests on (moves with the evidence)
-| Claim, the most important first | Now | Strongest evidence | If it falls |
+| Claim | Holds / fails / untested | Strongest evidence and conditions | If it falls |
 |---|---|---|---|
-| <plain sentence, earlier causal stages first> | holds / fails / untested | <one line, link> | <what changes or ends> |
+| <decisive premise> | | | |
 
-**Next** — **What you get**: <asset, check or public score and what a negative result settles> · **Claim and line**: <priority claim, pass/stop line vs preceding-stage baseline> · **Locked scope**: <approved cases, rivals and metrics> · **Cost**: <estimate from measured unit costs>
-**Proposed**: <change awaiting the user's decision>
-**Ruled out**: <each idea, when and why rejected, key quote, what would reopen it>
+**Next** — **What you get**: <artifact and what a negative settles> · **Claim and line**: <contribution, rival, pass/stop> · **Locked scope**: <cases, rivals, measures> · **Cost**: <estimate from measured units>
+**Proposed**: <pending decision>
+**Ruled out**: <quote, reason, applicable conditions and what would reopen it>
 ```
 
-Three to five claims are enough. Put the claim that could invalidate the whole insight first. When the user chooses, complete the file that turn and distinguish your wording from what they confirmed.
-
-## Once it is chosen
-
-Update `MAINLINE.md` after a result or review only if it changes a claim's status, a contribution's readiness or the decision on what to do next. Explain the effect on the insight. Prioritize the most consequential claim. A test covers only part of the insight.
-
-When a claim fails on a sound setup, explain what the failure reveals. Revisit real use, open questions and your results and propose a replacement worth at least as much. Reopen the insight for a fallen first claim, a published answer or something clearly better. Before major spending, check for published solutions and measure the strongest simple alternative, including a stronger model without training.
-
-- **Stage handoffs** carry all four parts of Next. Stop and ask before dropping an approved case or metric. In formal controlled experiments for attribution, change one factor per comparison.
-- **Long runs** use the tables to test proposals within budget. While open, scout and return candidates with evidence.
-- **Reviews** check both tables, including whether public measures run, and quote any line they would change.
+Carry all four parts of **Next** into a handoff. An unattended run on an open direction should return candidates with evidence. Reviews should quote any line they would change.
