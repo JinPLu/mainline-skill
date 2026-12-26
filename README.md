@@ -19,6 +19,7 @@ When several agents and many sessions work on one project, its direction drifts.
 - **Stage handoffs say what you get.** Before spending compute or handing a stage to another session or team, the agent states what asset or public score lands, which claim and contribution it serves, what scope is locked, and what it costs — or recommends not running if the setup cannot tell the options apart.
 - **A failed claim leads to a better idea, not a smaller one.** The agent goes back to real use, the open questions in the field and your own results, and proposes a replacement worth at least as much, instead of trimming the wording or tuning on.
 - **You can compare new interpretations.** Untested ideas and your responses stay visible alongside any new reading that explains more of the same evidence.
+- **Cross-checks find blind spots without defensive retreat.** Before settling, pivoting, or reconciling another session's critique, a fresh read-only subagent checks denominators, simple rivals, and primary neighbor texts (with `clear-eyed-reading`) — filling scouting gaps and reusing solved parts instead of narrowing the goal or stacking patches.
 
 ## What the File Looks Like
 
