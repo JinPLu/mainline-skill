@@ -4,11 +4,13 @@
 
 User-facing release notes for **Mainline (`mainline`)**, an agent skill that settles a project's direction with you and keeps every session building on it.
 
-## [v0.8.0] — 2026-12-27
+## [v0.8.1] — 2026-12-27
 
-The shorter skill keeps the research and system contribution tables, the order of evidence checks, independent review and the user's vetoes. A new [decision test](evals/decisions.md) scores the choice, skill activation and document structure separately. The installer refuses a destination that points back into the source tree, even with `--force`.
+The shorter skill keeps separate research and system contribution tables, the order of evidence checks and the user's vetoes. It asks for the training budget and inference limits to be held fixed in ablations. A [decision test](evals/decisions.md) measures the choice, skill activation and document structure separately.
 
-**Checks.** All 19 isolated-home tests and the document checks passed. In a small Codex pilot, one control read the installed skill outside the fixture and was excluded. In the repeat, all three groups caught omitted crashes and preserved offline recovery. Both skill versions produced the two mainline tables. The draft fell from 67 lines to 39, within the 55-line limit. Neither version loaded for a one-line translation. This sample cannot establish a decision-quality gain, cross-session recall or behavior on other hosts.
+The installer refuses paths that point into its source, even with `--force`. Copy installs now record a checksum. An update or uninstall stops on unrecognized edits. An older copy can be verified against the current source or a local release with matching contents, including releases whose tag and internal version differ.
+
+**Checks.** All 23 isolated-home tests passed. On four synthetic Codex tasks repeated three times, a blinded repeat assessment gave v0.7.0, the v0.8.0 candidate and this revision 61, 60 and 62 of 63 content checks. The three decision tasks used 39% fewer uncached input tokens and 20% fewer output tokens than v0.7.0 in this sample. Reviewers' scores varied between rounds. The cases do not establish a general decision-quality gain, cross-session recall or performance on other hosts.
 
 ## [v0.7.0] — 2026-12-27
 

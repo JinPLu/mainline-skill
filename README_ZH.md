@@ -96,7 +96,7 @@ cd mainline-skill
 | Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard`，再粘贴到 `Settings → Rules → User Rules` |
 
-安装器只改自己的技能目录和标记之间的内容。遇到不是它装的同名 `mainline`，默认拒绝覆盖；确认要接管时加 `--force`。
+安装器只改自己的技能目录和标记之间的内容。复制安装时会把校验值保存到 `.mainline-sha256`，旧副本则与当前源码或本地对应版本的 Git 标签比对。发现个人修改或无法确认来源时，更新和卸载都会停止。如需用 `--force` 接管并覆盖，请先在目录外备份个人修改。
 
 <details>
 <summary>更新、软链接、检查与卸载</summary>

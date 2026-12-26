@@ -96,7 +96,7 @@ Then talk about direction in your own words, or start a message with `/mainline`
 | Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | Run `./install.sh policy --clipboard`, then paste into `Settings → Rules → User Rules` |
 
-The installer changes only its own skill folder and the block between its markers. It refuses to overwrite a `mainline` skill it did not install unless you pass `--force`.
+The installer changes only its own skill folder and the block between its markers. Copy installs save a checksum in `.mainline-sha256`. For older copies it checks the current source or the matching local Git tag. Updates and uninstall stop on local edits or an unrecognized copy. Save your changes elsewhere before using `--force` to replace the skill.
 
 <details>
 <summary>Update, link, check, or uninstall</summary>

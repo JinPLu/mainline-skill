@@ -7,6 +7,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,7 @@ SKILL_SOURCE = REPO_ROOT / "skills" / SKILL_NAME
 POLICY_SOURCE = REPO_ROOT / "policy" / "global.md"
 VERSION_FILE = REPO_ROOT / "VERSION"
 SKILL_VERSION_MARKER = ".mainline-version"
+SKILL_CHECKSUM = ".mainline-sha256"
 
 POLICY_START = "<!-- MAINLINE_GLOBAL_START -->"
 POLICY_END = "<!-- MAINLINE_GLOBAL_END -->"
@@ -323,16 +325,55 @@ def is_owned_skill_dir(dest: Path) -> bool:
         return False
     if frontmatter_skill_name(skill_md) != SKILL_NAME:
         return False
-    expected_files = {
-        *(p.relative_to(SKILL_SOURCE) for p in SKILL_SOURCE.rglob("*") if p.is_file()),
-        Path(SKILL_VERSION_MARKER),
-    }
-    for entry in dest.rglob("*"):
-        if entry.is_symlink():
-            return False
-        if entry.is_file() and entry.relative_to(dest) not in expected_files:
-            return False
-    return True
+    return all(
+        entry.name in {"SKILL.md", SKILL_VERSION_MARKER, SKILL_CHECKSUM}
+        and not entry.is_symlink() and entry.is_file()
+        for entry in dest.iterdir()
+    )
+
+
+def pristine_copy(dest: Path) -> bool:
+    """Only replace or remove a copy whose original content can be established."""
+    data = (dest / "SKILL.md").read_bytes()
+    checksum = dest / SKILL_CHECKSUM
+    if checksum.exists():
+        return checksum.read_bytes().strip() == hashlib.sha256(data).hexdigest().encode()
+    if data == (SKILL_SOURCE / "SKILL.md").read_bytes():
+        return True
+    # Compare both files from the same local release. Tag names can differ from VERSION.
+    version = (dest / SKILL_VERSION_MARKER).read_text(encoding="utf-8", errors="replace").strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or not (REPO_ROOT / ".git").exists():
+        return False
+
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(
+            ["git", "--no-replace-objects", *args],
+            cwd=REPO_ROOT, stderr=subprocess.DEVNULL,
+            env={**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_NO_LAZY_FETCH": "1"},
+        )
+
+    try:
+        tags = git("tag", "--list", "v[0-9]*", "--sort=-version:refname").splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    for tag in tags:
+        if not re.fullmatch(rb"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+            continue
+        ref = "refs/tags/" + tag.decode("ascii")
+        try:
+            if git("cat-file", "blob", f"{ref}:VERSION").strip() == version.encode():
+                if git("cat-file", "blob", f"{ref}:skills/mainline/SKILL.md") == data:
+                    return True
+        except (OSError, subprocess.CalledProcessError):
+            continue
+    return False
+
+
+def check_managed_skill(dest: Path) -> None:
+    if not is_owned_skill_dir(dest):
+        raise InstallError(f"unrecognized skill entry at {dest}")
+    if not dest.is_symlink() and not pristine_copy(dest):
+        raise InstallError(f"preserving local changes or unverified copy at {dest}. Back it up before replacing it.")
 
 
 def preflight_skill_dest(dest: Path, force: bool) -> None:
@@ -354,11 +395,7 @@ def preflight_skill_dest(dest: Path, force: bool) -> None:
                     if not sub.is_symlink() and not os.access(sub, os.W_OK | os.X_OK):
                         raise InstallError(f"cannot replace non-writable directory: {sub}")
         return
-    if not is_owned_skill_dir(dest):
-        raise InstallError(
-            f"refusing to replace unrecognized skill entry at {dest} "
-            "(pass --force to replace it)"
-        )
+    check_managed_skill(dest)
     if dest.is_dir() and not dest.is_symlink() and not os.access(dest, os.W_OK | os.X_OK):
         raise InstallError(f"installed skill directory is not writable: {dest}")
 
@@ -377,6 +414,8 @@ def install_skill(dest: Path, mode: str, version: str) -> None:
     elif mode == "copy":
         shutil.copytree(SKILL_SOURCE, dest)
         (dest / SKILL_VERSION_MARKER).write_text(version + "\n", encoding="utf-8")
+        digest = hashlib.sha256((dest / "SKILL.md").read_bytes()).hexdigest()
+        (dest / SKILL_CHECKSUM).write_text(digest + "\n", encoding="ascii")
     else:
         raise UsageError(f"unknown install mode: {mode}")
 
@@ -431,8 +470,7 @@ def preflight_uninstall_host(spec: HostSpec) -> None:
     dest = spec.skill_root / SKILL_NAME
     if dest.exists() or dest.is_symlink():
         check_writable_dir(dest.parent, f"skill root {dest.parent}")
-        if not is_owned_skill_dir(dest):
-            raise InstallError(f"refusing to remove unrecognized skill entry at {dest}")
+        check_managed_skill(dest)
     if spec.policy_path is not None and (spec.policy_path.exists() or spec.policy_path.is_symlink()):
         check_writable_target(spec.policy_path, f"{spec.name} global policy")
         text = spec.policy_path.read_text(encoding="utf-8")
@@ -537,9 +575,9 @@ def check_installed_skill(dest: Path, version: str, host: str) -> dict:
     actual_files = {
         p.relative_to(dest): p.read_bytes()
         for p in dest.rglob("*")
-        if p.is_file() and p.name != SKILL_VERSION_MARKER
+        if p.is_file() and p.name not in {SKILL_VERSION_MARKER, SKILL_CHECKSUM}
     }
-    if expected_files != actual_files:
+    if expected_files != actual_files or (not dest.is_symlink() and not pristine_copy(dest)):
         return finding(
             "error",
             "skill-drift",

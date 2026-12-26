@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -131,6 +133,74 @@ class OwnershipAndPreflightTests(InstallerCase):
         self.assertIn("overlaps the source", failed.stderr)
         self.assertEqual(snapshot(checkout), before)
         self.assertFalse((self.home / ".agents").exists())
+
+    def test_managed_edits_survive_refresh_reinstall_and_uninstall(self) -> None:
+        self.cli_ok("codex", "claude")
+        skill = self.home / ".claude/skills/mainline/SKILL.md"
+        skill.write_bytes(skill.read_bytes() + b"\nMy local edit.\n")
+        before = snapshot(self.home)
+        for args in [("refresh",), ("--link", "codex", "claude"), ("uninstall", "codex", "claude")]:
+            with self.subTest(args=args):
+                result = self.cli(*args)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("preserving local changes", result.stderr)
+                self.assertEqual(snapshot(self.home), before)
+        self.cli_ok("--force", "claude")
+        self.assertEqual(skill.read_bytes(), (ROOT / "skills/mainline/SKILL.md").read_bytes())
+
+    def test_copy_survives_an_upgrade_without_git_history(self) -> None:
+        old = self.checkout_copy("0.1.0")
+        skill = old / "skills/mainline/SKILL.md"
+        skill.write_bytes(skill.read_bytes() + b"\nPrevious skill body.\n")
+        self.cli_ok("codex", checkout=old)
+        self.cli_ok("refresh", checkout=self.checkout_copy("0.2.0"))
+        current = self.home / ".agents/skills/mainline/SKILL.md"
+        self.assertEqual(current.read_bytes(), (ROOT / "skills/mainline/SKILL.md").read_bytes())
+
+    def test_pre_checksum_copy_matches_release_contents_even_after_renumbering(self) -> None:
+        repo = self.checkout_copy("5.0.0")
+        source = repo / "skills/mainline/SKILL.md"
+        current = source.read_bytes()
+        source.write_bytes(current + b"\nPrior release.\n")
+        self.cli_ok("codex", checkout=repo)
+        dest = self.home / ".agents/skills/mainline"
+        (dest / ".mainline-sha256").unlink()
+
+        def git(*args: str) -> None:
+            subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True,
+                           env={"HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1",
+                                "PATH": os.environ["PATH"]})
+
+        git("init", "-q")
+        git("add", "VERSION", "skills/mainline/SKILL.md")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "Release")
+        git("tag", "v0.1.0")
+        source.write_bytes(current)
+        (repo / "VERSION").write_text("0.9.0\n")
+        marker = dest / ".mainline-version"
+        marker.write_text("5.1.0\n")
+        self.assertEqual(self.cli("refresh", checkout=repo).returncode, 1)
+        marker.write_text("5.0.0\n")
+        self.cli_ok("refresh", checkout=repo)
+        self.assertEqual((dest / "SKILL.md").read_bytes(), current)
+        self.assertTrue((dest / ".mainline-sha256").is_file())
+
+    def test_unverified_checksum_or_unmarked_edit_cannot_be_removed(self) -> None:
+        self.cli_ok("codex")
+        dest = self.home / ".agents/skills/mainline"
+        record = dest / ".mainline-sha256"
+        record.write_text("corrupt")
+        before = snapshot(self.home)
+        self.assertEqual(self.cli("refresh").returncode, 1)
+        self.assertEqual(before, snapshot(self.home))
+        record.unlink()
+        self.cli_ok("refresh")
+        record.unlink()
+        skill = dest / "SKILL.md"
+        skill.write_bytes(skill.read_bytes() + b"\nPrivate customization.\n")
+        before = snapshot(self.home)
+        self.assertEqual(self.cli("uninstall", "codex").returncode, 1)
+        self.assertEqual(before, snapshot(self.home))
 
     def test_multi_host_preflight_aborts_before_any_partial_write(self) -> None:
         # Corrupt Claude's policy markers and confirm `all` writes nothing to Antigravity or Codex.

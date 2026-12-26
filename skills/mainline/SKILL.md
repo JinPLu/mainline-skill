@@ -16,7 +16,7 @@ Check the earlier explanation before paying for the later one. Compare against t
 1. **Phenomenon and measure.** Recount raw failures, including silent omissions. Separate setup bugs and missing prerequisites from the target problem. Check that the public measure or executable contract distinguishes known good and bad outcomes. Repair a broken check first. A favorable custom score cannot replace the agreed measure.
 2. **Simple ceiling.** Try the strongest existing model, zero-training rule, context handoff, mature tool or short script on a clean setup. Reuse public harnesses and prior work openly. Stop adding machinery when a simple option suffices.
 3. **Data and state.** Check whether deployment inputs, missing cases, coverage or supervision explain the remaining gap. Verify provenance, licences and split boundaries before scaling.
-4. **Mechanism.** Justify training, a model change or a new engine by a specific residual failure. In attribution tests change one factor at a time. Setup fixes are prerequisites.
+4. **Mechanism.** Justify training, a model change or a new engine by a specific residual failure. For each ablation, name the one change and explicitly hold training budget and inference limits fixed against the strongest simple baseline. Setup fixes are prerequisites.
 
 In a full contribution table, list all rows for the mode in order. Mark 1–2 genuinely new contributions and name the reuse elsewhere, including an unchanged backbone or engine. While open, mark candidate-specific or unknown cells honestly.
 
