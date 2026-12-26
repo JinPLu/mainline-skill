@@ -110,7 +110,7 @@ git pull && ./install.sh refresh        # update the hosts already set up
 
 ## Works Great With
 
-- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) review the work against the mainline file and may dispute the insight itself.
+- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) verify deciding neighbor papers from primary text with `clear-eyed-reading` (without flooding the mainline discussion) and review the project against the mainline file.
 - [**Long Run Skill**](https://github.com/JinPLu/long-run-skill) hands a settled direction to an agent overnight, taking its purpose, drop condition, and ruled-out ideas from the file.
 
 A typical round is `clear-eyed-deep-review` → **`mainline`** → `long-run` → review again. Each one also works on its own.

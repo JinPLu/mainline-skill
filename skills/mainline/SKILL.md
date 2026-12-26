@@ -1,6 +1,6 @@
 ---
 name: mainline
-description: Use when a project's main direction is being found, questioned, settled or changed - choosing a research thesis, core contributions or key design bet, judging whether an idea has real insight or is only a trick, checking what the user will get from the next stage, or deciding what a new result does to the plan. Typical requests - 主线, 定主线, 选题, 锚定, 收敛, 敲定, 核心创新, 按贡献梳理, 我可以获得什么, 社区价值, 没有 insight, 太 trick, 要不要换方向, "what should our main thesis be", "is this novel enough". Not for routine implementation, summaries, or writing an unattended-run brief.
+description: Use when a project's main direction is being found, questioned, settled or changed - choosing a research thesis, core contributions or key design bet, comparing neighbor papers against candidate directions, judging whether an idea has real insight or is only a trick, checking what the user will get from the next stage, or deciding what a new result does to the plan. Typical requests - 主线, 定主线, 选题, 锚定, 收敛, 敲定, 核心创新, 按贡献梳理, 我可以获得什么, 社区价值, 和近邻论文撞没撞, 没有 insight, 太 trick, 要不要换方向, "what should our main thesis be", "is this novel enough". Not for routine implementation, summaries, or writing an unattended-run brief.
 ---
 
 # Finding and holding the mainline
@@ -21,7 +21,7 @@ Tie experiments and tasks to the claim and contribution they serve. Derive missi
 - **Look where three things meet.** Where must today's approach fail in real use? What question is the field still debating? What have your experiments shown that neither explains? Starting from failures alone often leads to repairing your setup.
 - **Open cross-design.** When exploring with another strong model or session, first share only the user's goal and paths to primary code and artifacts. Withhold your candidates and preferences. Allow search, subagents and a separate scratch space with the main repository read-only. Bring agreement, decisive differences and the smallest test that distinguishes the options to the user for a decision.
 - **Write the ending first.** Who would act differently, using what artifact or benchmark result? Drop ideas that boil down to weight tuning, a filter or a stack of patches and unlock no new capability. Keep simple mechanisms that solve a genuinely new problem.
-- **Check before recommending.** Has someone answered it? Can the strongest existing model or a simple rule already do it? Check mundane explanations for striking numbers.
+- **Check before recommending.** Has someone answered it? Before claiming novelty, borrowing a mechanism or dropping a candidate because of a neighbor paper, verify with `clear-eyed-reading` whether the task, inputs, inference tools or clock, data filtering and fair ablations actually match. Can the strongest existing model or a simple rule already do it? Check mundane explanations for striking numbers.
 
 If the candidates form one line, show what each adds. Otherwise compare the strongest two or three on insight, who gets what, the new slot beside the closest work and what would end each idea. Say when none is worth pursuing.
 

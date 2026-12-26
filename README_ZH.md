@@ -110,7 +110,7 @@ git pull && ./install.sh refresh        # 更新已装好的宿主
 
 ## 配套推荐
 
-- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) 对照主线文件复查工作，也可以质疑洞察本身。
+- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) 在讨论主线时用 `clear-eyed-reading` 从一手原文核清近邻机制与实验口径（内嵌紧凑事实、不刷长文），并对照主线文件复查项目。
 - [**Long Run Skill**](https://github.com/JinPLu/long-run-skill) 把定好的方向交给 Agent 过夜推进，从文件里取目的、放弃条件和已排除的想法。
 
 常见的一轮是 `clear-eyed-deep-review` → **`mainline`** → `long-run` → 再复查。每个都能单独使用。

@@ -4,6 +4,13 @@
 
 User-facing release notes for **Mainline (`mainline`)**, an agent skill that settles a project's direction with you and keeps every session building on it.
 
+## [v0.5.0] — 2026-12-27
+
+- **No more guessing outside papers.** Both the standing working agreements and `mainline` now load [`clear-eyed-reading`](https://github.com/JinPLu/clear-eyed-skills) (`clear-eyed-deep-reading` for full reproduction detail) whenever an external paper affects a claim, novelty boundary, baseline or candidate dismissal — checking any configured local paper knowledge base first, then opening the primary text to verify whether the task, inputs, inference tools or clock, data filtering and fair ablations actually match.
+- **Broader neighbor-comparison trigger.** `mainline` also activates when comparing neighbor papers against candidate directions (e.g., asking whether new papers overlap with your direction).
+
+**Verification.** `./scripts/validate.sh` (all 18 Python CLI behavior tests, frontmatter and link checks) passed. Live direction-discussion comparisons against v0.4.0 have not yet been measured in a multi-run replay.
+
 ## [v0.4.0] — 2026-12-26
 
 - **Less upkeep.** Project notes change when you make a decision or evidence changes a judgment or the next step. Routine updates stay with the task and its outputs. Long rulings and evidence worth keeping can go in a linked `DECISIONS.md`.
