@@ -48,7 +48,7 @@ EPHEMERAL_LINK_SEGMENTS = {
     "dist",
 }
 MARKDOWN_LINK_RE = re.compile(
-    r'\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"\n]*")?\s*\)'
+    r'(\[[^\]]*\])\(\s*(?:<([^>]+)>|((?:[^\s()]|\([^()\s]*\))+))(?:\s+"[^"\n]*")?\s*\)'
 )
 
 USAGE_TEXT = """Usage:
@@ -638,8 +638,10 @@ def check_global_hosts(version: str, expected_block: str) -> list[dict]:
     return sort_findings(results)
 
 
-def extract_local_md_links(text: str) -> list[str]:
-    refs: list[str] = []
+def markdown_lines(text: str) -> list[str]:
+    """Keep prose outside leading YAML and fenced examples."""
+    text = re.sub(r"\A---[ \t]*\n.*?^---[ \t]*$", "", text, count=1, flags=re.M | re.S)
+    lines = []
     fence: str | None = None
     for line in text.splitlines():
         mark = re.match(r"^\s*(`{3,}|~{3,})", line)
@@ -647,14 +649,20 @@ def extract_local_md_links(text: str) -> list[str]:
             token = mark.group(1)
             if fence is None:
                 fence = token
-            elif token[0] == fence[0] and len(token) >= len(fence):
+            elif token.startswith(fence) and not line[mark.end():].strip():
                 fence = None
             continue
-        if fence:
-            continue
+        if not fence:
+            lines.append(line)
+    return lines
+
+
+def extract_local_md_links(lines: list[str]) -> list[str]:
+    refs: list[str] = []
+    for line in lines:
         cleaned = re.sub(r"(`+).*?\1", "", line)
         for match in MARKDOWN_LINK_RE.finditer(cleaned):
-            raw = match.group(1) or match.group(2)
+            raw = match.group(2) or match.group(3)
             parsed = urlsplit(raw)
             if parsed.scheme or parsed.netloc or not parsed.path:
                 continue
@@ -672,51 +680,81 @@ def link_targets_ephemeral_area(project: Path, resolved_target: Path) -> bool:
     return any(part in EPHEMERAL_LINK_SEGMENTS for part in rel.parts[:-1])
 
 
+def mainline_metrics(lines: list[str]) -> tuple[int, int]:
+    visible = tables = 0
+    header_width = 0
+    for line in lines:
+        label_only = MARKDOWN_LINK_RE.sub(r"\1", line)
+        cells = label_only.strip().strip("|").split("|") if "|" in label_only else []
+        if cells and all(re.fullmatch(r"\s*:?-+:?\s*", cell) for cell in cells):
+            if len(cells) == header_width:
+                tables += 1
+            header_width = 0
+            continue
+        header_width = len(cells)
+        visible += len(re.sub(r"[\s#|*>-]", "", label_only))
+    return visible, tables
+
+
 def check_project(project: Path) -> list[dict]:
     docs_root = project / "docs" / "project"
     if not docs_root.is_dir():
         return []
-    entry = docs_root / "README.md"
-    if not entry.is_file():
-        if any(p.is_file() for p in docs_root.rglob("*.md")):
-            return [
-                finding(
-                    "error",
-                    "entry-missing",
-                    f"{docs_root} contains documents without README.md",
-                    path=str(docs_root),
-                )
-            ]
-        return []
-
-    try:
-        text = entry.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    mainline = docs_root / "MAINLINE.md"
+    entries = [p for p in (mainline, docs_root / "README.md") if p.is_file()]
+    if not entries and any(p.is_file() for p in docs_root.rglob("*.md")):
         return [
-            finding("error", "entry-unreadable", f"cannot read {entry}", path=str(entry))
+            finding(
+                "error",
+                "entry-missing",
+                f"{docs_root} contains documents without MAINLINE.md or README.md",
+                path=str(docs_root),
+            )
         ]
 
     findings: list[dict] = []
-    for ref in extract_local_md_links(text):
-        candidate = project / ref if ref.startswith("docs/project/") else docs_root / ref
-        if candidate.is_file():
+    for entry in entries:
+        try:
+            text = entry.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            findings.append(
+                finding("error", "entry-unreadable", f"cannot read {entry}", path=str(entry))
+            )
             continue
-        resolved = Path(os.path.normpath(candidate))
-        if link_targets_ephemeral_area(project, resolved):
+
+        lines = markdown_lines(text)
+        for ref in extract_local_md_links(lines):
+            base = project if ref.startswith("docs/project/") else entry.parent
+            target = (base / ref).resolve()
+            if target.is_file():
+                continue
+            if link_targets_ephemeral_area(project, target):
+                severity, check, kind = "warn", "missing-artifact-link", "runtime/external path"
+            else:
+                severity, check, kind = "error", "dead-link", "document"
+            findings.append(
+                finding(severity, check, f"{entry} links to missing {kind} {ref}", path=str(entry))
+            )
+
+        if entry != mainline:
+            continue
+        count = len(text.splitlines())
+        visible, tables = mainline_metrics(lines)
+        if count > 55 or visible > 2000:
             findings.append(
                 finding(
                     "warn",
-                    "missing-artifact-link",
-                    f"{entry} links to missing runtime/external path {ref}",
+                    "mainline-too-long",
+                    f"{entry} has {count}/55 lines and {visible}/2000 visible characters",
                     path=str(entry),
                 )
             )
-        else:
+        if tables < 2:
             findings.append(
                 finding(
-                    "error",
-                    "dead-link",
-                    f"{entry} links to missing document {ref}",
+                    "warn",
+                    "mainline-missing-tables",
+                    f"{entry} needs contribution and claim tables (found {tables})",
                     path=str(entry),
                 )
             )

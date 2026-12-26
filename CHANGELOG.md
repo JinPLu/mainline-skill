@@ -4,6 +4,15 @@
 
 User-facing release notes for **Mainline (`mainline`)**, an agent skill that settles a project's direction with you and keeps every session building on it.
 
+## [v0.4.0] — 2026-12-26
+
+- **Less upkeep.** Project notes change when you make a decision or evidence changes a judgment or the next step. Routine updates stay with the task and its outputs. Long rulings and evidence worth keeping can go in a linked `DECISIONS.md`.
+- **More room to explore.** Untested candidates and your responses stay in view. A new interpretation can sit alongside them if it explains more of the same evidence. In open cross-design, another model starts from your goal and primary materials. You see where the two agree, what would change the choice and the smallest test that could settle it.
+- **One format from the start.** Both `open` and `chosen` use a four-column contribution table and a claim table, with a maximum of 55 lines and 2,000 visible non-whitespace characters.
+- **A lighter project check.** `doctor` accepts either `MAINLINE.md` or `README.md` in `docs/project/` and checks links in both when present. It warns if the mainline exceeds either limit or has fewer than two tables. Warnings alone do not block a run.
+
+**Verification.** All 18 Python CLI behavior tests passed in isolated homes, including entry selection, link severity, both size limits and missing tables. The shell launcher passed syntax checks only. Whether the changes reduce follow-up questions in live handoffs or improve direction choices in joint exploration remains unmeasured.
+
 ## [v0.3.0] — 2026-12-26
 
 With claims in the file, sessions stopped treating one failed test as the end of the project, yet two gaps remained in daily work. Contributions were still a single line of free text, so projects spent days before checking whether a promised public benchmark actually ran; and 1–4 hour stages handed to another session or worker team fell between this skill and [Long Run](https://github.com/JinPLu/long-run-skill), launching without saying what the user would hold at the end. Meanwhile, keeping every user quote inline pushed active mainline files to two or three screens. Existing mainline files keep working and upgrade to the new layout when their lower half is updated.
@@ -40,6 +49,7 @@ A new name and a single job. Earlier versions covered collaboration in general, 
 
 **How far this was tested.** On one made-up project, with two runs per version on Claude Opus 5.6, the previous draft left no record of a rejected idea in either run and offered it again in one. This version recorded it both times and kept the same candidates in the next session. Both versions correctly kept the direction after a failed overnight run. Known gaps: the file tends to run longer than its one-screen target, and Codex, Antigravity, Cursor, and long projects have not been measured.
 
+[v0.4.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.4.0
 [v0.3.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.3.0
 [v0.2.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.2.0
 [v0.1.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.1.0

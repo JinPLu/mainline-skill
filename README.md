@@ -8,7 +8,7 @@
 
 **Work out what your project really wants to give, write it down, and keep every AI session building on it.**
 
-When several agents and many sessions work on one project, its direction drifts. Each new session proposes a different thesis, an idea you rejected comes back under another name, and one failed experiment is taken as a reason to start over. **Mainline (`mainline`)** is an agent skill that settles the direction with you and keeps it in one short file, `docs/project/MAINLINE.md`, which every later session reads first.
+When several agents and many sessions work on one project, its direction drifts. Each new session proposes a different thesis, an idea you rejected comes back under another name, and one failed experiment is taken as a reason to start over. **Mainline (`mainline`)** is an agent skill that settles the direction with you and keeps it in one short file, `docs/project/MAINLINE.md`, which agents consult when weighing a direction.
 
 ## What It Does
 
@@ -18,11 +18,11 @@ When several agents and many sessions work on one project, its direction drifts.
 - **Answers start from the mainline.** Ask where things stand and you get what the project wants to give, where each contribution stands, which claims hold, failed or are untested, and what that changes, before any experiment detail.
 - **Stage handoffs say what you get.** Before spending compute or handing a stage to another session or team, the agent states what asset or public score lands, which claim and contribution it serves, what scope is locked, and what it costs — or recommends not running if the setup cannot tell the options apart.
 - **A failed claim leads to a better idea, not a smaller one.** The agent goes back to real use, the open questions in the field and your own results, and proposes a replacement worth at least as much, instead of trimming the wording or tuning on.
-- **Sessions carry on instead of starting over.** With no new evidence and no new word from you, the candidates and the recommendation stay as they are.
+- **You can compare new interpretations.** Untested ideas and your responses stay visible alongside any new reading that explains more of the same evidence.
 
 ## What the File Looks Like
 
-A shortened example from a made-up project:
+Both open and chosen directions use the same two tables within 55 lines and 2,000 visible non-whitespace characters. Here is a shortened example from a made-up project.
 
 > **Mainline**<br>
 > **Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge."
@@ -36,7 +36,7 @@ A shortened example from a made-up project:
 > | Empirical study | **New**: how doubted changes get merged | Maintainers setting review rules | Revert ratio across 40 repos (verified) |
 > | Benchmark & alerter | Reuses public PR parser; **New**: revert-linked signal | Teams testing or running review bots | Recall at fixed alert rate (unchecked) |
 >
-> **What counts here**: "I care about what really hurts maintainers, not about a clean number." ([full quotes](CONTRIBUTING.md))
+> **What counts here**: "I care about what really hurts maintainers, not about a clean number."
 >
 > ***What it rests on (moves with the evidence)***
 >
@@ -97,10 +97,12 @@ The installer changes only its own skill folder and the block between its marker
 ```sh
 git pull && ./install.sh refresh        # update the hosts already set up
 ./install.sh --link all                 # symlink the skill, so it follows this checkout
-./install.sh doctor                     # read-only check of every host
-./install.sh doctor --project PATH      # also check the links in a project's docs/project/README.md
+./install.sh doctor                     # check hosts and the current project if docs/project/ exists
+./install.sh doctor --project PATH      # check hosts and the specified project
 ./install.sh uninstall claude           # remove the skill and the marked block
 ```
+
+`doctor` checks local Markdown links in each existing `docs/project/` entry (`MAINLINE.md` or `README.md`). Either one suffices. It warns if the mainline exceeds either limit or has fewer than two tables. It makes no changes.
 
 **Upgrading from a pre-rename checkout:** the skill, the block markers, and the project folder were all renamed. Run `./install.sh uninstall all` with the old checkout first, then update and install. In Cursor, delete the old block from User Rules by hand. Project notes now live in `docs/project/`, so move yours there.
 

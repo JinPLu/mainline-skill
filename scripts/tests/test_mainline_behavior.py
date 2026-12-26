@@ -62,9 +62,9 @@ class IdempotenceAndIsolationTests(InstallerCase):
     USER_RULES = (
         "# Personal Rules\n\n"
         "Keep answers direct.\n\n"
-        "<!-- SERVERPILOT_GLOBAL_START -->\n"
-        "Use the local serverpilot MCP.\n"
-        "<!-- SERVERPILOT_GLOBAL_END -->\n"
+        "<!-- OTHER_GLOBAL_START -->\n"
+        "Preserve this independent rule.\n"
+        "<!-- OTHER_GLOBAL_END -->\n"
     )
 
     def test_repeated_installs_are_byte_identical_from_first_run(self) -> None:
@@ -220,12 +220,13 @@ class DoctorTests(InstallerCase):
         self.assertEqual(code, 0)
         self.assertEqual(report["projects"][0]["findings"], [])
 
-        # Orphan document without README.md is an error.
+        # A nested document with neither entry is an error.
         self.write(project / "docs" / "project" / "discussions" / "topic.md", "# Topic\n")
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 1)
         self.assertEqual(
-            [f["check"] for f in report["projects"][0]["findings"]], ["entry-missing"]
+            [(f["severity"], f["check"]) for f in report["projects"][0]["findings"]],
+            [("error", "entry-missing")],
         )
 
         # Valid links, anchors, URLs, code examples, and missing runtime outputs (warn only).
@@ -257,6 +258,76 @@ class DoctorTests(InstallerCase):
             [f["check"] for f in report["projects"][0]["findings"]], ["dead-link"]
         )
         self.assertEqual(before_project, snapshot(project))
+
+    TABLES = "| A | B |\n|:---|---:|\n| C | D |\n\nE | F\n---|---\nG | H\n"
+
+    def test_mainline_alone_accepts_project_and_entry_relative_links(self) -> None:
+        project = self.temp_dir("project")
+        docs = project / "docs" / "project"
+        self.write(project / "experiment-logs" / "foo.md", "# Result\n")
+        self.write(docs / "DECISIONS.md", "# Choices\n")
+        self.write(
+            docs / "MAINLINE.md",
+            self.TABLES + "\n[Result](../../experiment-logs/foo.md#score)\n"
+            "[Local](DECISIONS.md) [Root](docs/project/DECISIONS.md)\n",
+        )
+        code, report = self.doctor_json("--project", str(project))
+        self.assertEqual(code, 0)
+        self.assertEqual(report["projects"][0]["findings"], [])
+
+    def test_both_entries_grade_missing_links_independently(self) -> None:
+        project = self.temp_dir("workspace") / "project"
+        docs = project / "docs" / "project"
+        self.write(docs / "README.md", "[Missing](docs/project/gone.md)\n")
+        self.write(
+            docs / "MAINLINE.md",
+            self.TABLES + "\n[Missing](../../experiment-logs/missing.md)\n"
+            "[External](../../../absent.md) [Runtime](../../runs/gone.md)\n",
+        )
+        before = snapshot(project)
+        code, report = self.doctor_json("--project", str(project))
+        self.assertEqual(code, 1)
+        self.assertCountEqual(
+            [
+                (Path(f["path"]).name, f["severity"], f["check"])
+                for f in report["projects"][0]["findings"]
+            ],
+            [
+                ("README.md", "error", "dead-link"),
+                ("MAINLINE.md", "error", "dead-link"),
+                ("MAINLINE.md", "warn", "missing-artifact-link"),
+                ("MAINLINE.md", "warn", "missing-artifact-link"),
+            ],
+        )
+        self.assertEqual(snapshot(project), before)
+
+    def test_mainline_limits_and_tables_are_read_only_warnings(self) -> None:
+        project = self.temp_dir("project")
+        entry = project / "docs" / "project" / "MAINLINE.md"
+        # Eight table letters, three characters in [字], and 1,989 more visible characters.
+        body = (
+            "---\ntitle: ignored\n---\n"
+            "```md\n[Example](missing.md)\n```\n"
+            "# > - **[字](https://example.org/paper(v2))**\n"
+            + self.TABLES + "\n" + "文 " * 1989 + "\n"
+        )
+        body += "\n" * (55 - len(body.splitlines()))
+        for case, text, expected in (
+            ("at both limits", body, []),
+            ("56 lines", body + "\n", ["mainline-too-long"]),
+            ("2001 characters", body.replace("文", "文字", 1), ["mainline-too-long"]),
+            ("one table", "A|B\n---|---\n1|2\n", ["mainline-missing-tables"]),
+            ("fenced tables", "~~~md\n" + self.TABLES + "~~~\n", ["mainline-missing-tables"]),
+        ):
+            with self.subTest(case=case):
+                self.write(entry, text)
+                code, report = self.doctor_json("--project", str(project))
+                self.assertEqual(code, 0)
+                self.assertEqual(
+                    [(f["severity"], f["check"]) for f in report["projects"][0]["findings"]],
+                    [("warn", check) for check in expected],
+                )
+                self.assertEqual(entry.read_text(encoding="utf-8"), text)
 
     def test_default_doctor_checks_hosts_only_without_crawling_documents(self) -> None:
         docs = self.home / "Documents"
