@@ -2,7 +2,18 @@
 
 **English** | [简体中文](CHANGELOG_ZH.md)
 
-User-facing release notes for **Mainline (`mainline`)**, an agent skill that settles a project's direction with you and keeps every session building on it.
+User-facing release notes for **Mainline Skill (`mainline-discuss` & `mainline-run`)**, two frontier-model skills for settling project direction in `docs/project/MAINLINE.md` and running open-space multi-hour or unattended execution.
+
+## [v1.0.0] — 2026-12-28
+
+A major frontier-model overhaul that splits Mainline into two focused skills, absorbs `long-run` into `mainline-run`, strips weak-model scaffolding, and pairs cleanly with [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills) (`clear-eyed-reading` and `clear-eyed-review`) as a two-repo, four-skill architecture.
+
+- **Breaking upgrade & 2-skill split.** `mainline` is replaced by `mainline-discuss` (synchronous direction, contribution, and `docs/project/MAINLINE.md` stewardship) and `mainline-run` (absorbing `long-run` for open-space multi-hour and unattended runs, compatible with or without `docs/project/MAINLINE.md`). Existing users upgrade via `git pull && ./install.sh refresh` (plus `./install.sh policy --clipboard` for Cursor User Rules).
+- **Frontier-model simplification.** Grounded in Anthropic, OpenAI, and Google guidance, both skills drop weak-model scaffolding (`≤55 lines / ≤2,000 chars` prose thrashing in skill prompts, preset multi-step route lists, fixed pivot counts, and automatic single-turn subagents). `mainline-run` introduces an immutable run-specific `TASK.md` contract, start-of-execution incremental `MORNING_REPORT.md` (created or resumed before exploratory work, publishing provisional results alongside raw outputs) with a reconciled bottom **Handoff** block, asynchronous window-bounded fail-open read-only peer CLI review (`references/peer-cli.md`), slimmed host launch guidance (`references/hosts.md`), and offline launch preflight (`scripts/check_goal.py`, warning above 800 chars and failing at ≥4,000 chars).
+- **Global policy (`policy/global.md`, ≤220 words).** Added **read-only review precedence**—keeping mixed review-and-fix, commit, or launch prompts strictly read-only until next-turn confirmation, closing Codex's `OmitSkillDescriptions` mixed-prompt risk—tightened `docs/project/MAINLINE.md` ownership (only `mainline-discuss` writes project memory; evidence updates claim assessments strictly within tested conditions), and added the concise 4-skill router.
+- **Installer upgrade path (`scripts/mainline.py`).** Recursive two-skill installation (`mainline-discuss` + `mainline-run`) with `.mainline-sha256` tree verification, cross-host preflight and rollback, and safe automatic pruning of verified pristine legacy `mainline` and `long-run` installs across Claude Code, Codex, Antigravity, and Cursor (preserving modified or unmarked user files and never touching `clear-eyed-*`).
+
+**Verification.** `./scripts/validate.sh` passed (43 isolated tests covering CLI install/refresh/rollback/uninstall, pristine legacy `mainline`/`long-run` pruning, read-only `doctor`, and `check_goal.py`, alongside word-count, frontmatter, relative-link, and privacy hygiene checks). Live isolated Gemini Neon XHigh spot checks plus a blind GPT-6.3 Astra audit confirmed interruption-safe `MORNING_REPORT.md` creation before exploratory work, byte-identical immutable `TASK.md` across execution, zero `MAINLINE.md` size-thrashing, and accurate cross-condition claim discipline. Limits: live checks were single-vendor spot checks, and full-night wall-clock `/goal` runs remain untested in this release.
 
 ## [v0.8.2] — 2026-12-27
 
@@ -58,7 +69,7 @@ Cross-session reviews were catching real denominator bugs and missing baselines,
 
 ## [v0.3.0] — 2026-12-26
 
-With claims in the file, sessions stopped treating one failed test as the end of the project, yet two gaps remained in daily work. Contributions were still a single line of free text, so projects spent days before checking whether a promised public benchmark actually ran; and 1–4 hour stages handed to another session or worker team fell between this skill and [Long Run](https://github.com/JinPLu/long-run-skill), launching without saying what the user would hold at the end. Meanwhile, keeping every user quote inline pushed active mainline files to two or three screens. Existing mainline files keep working and upgrade to the new layout when their lower half is updated.
+With claims in the file, sessions stopped treating one failed test as the end of the project, yet two gaps remained in daily work. Contributions were still a single line of free text, so projects spent days before checking whether a promised public benchmark actually ran; and 1–4 hour stages handed to another session or worker team fell between this skill and Long Run, launching without saying what the user would hold at the end. Meanwhile, keeping every user quote inline pushed active mainline files to two or three screens. Existing mainline files keep working and upgrade to the new layout when their lower half is updated.
 
 - **New: contributions by slot.** The file now lays out each part of the work (such as data, model, training, harness, and benchmark, or system parts): which one or two carry the new idea, which mature work the rest reuse, who uses each part, and whether its public measure already runs in your setup.
 - **New: what you get before a stage runs.** Both `Next` in the file and the standing working agreements now state, before multi-GPU runs, paid calls, or handing a stage to another session or team, what tangible asset or public score lands (including what a negative result settles), which claim and contribution it serves, the approved scope an execution thread may not quietly shrink, and the cost. If a run lacks the power to separate options and leaves no reusable asset, the agent recommends against running it.
@@ -92,6 +103,13 @@ A new name and a single job. Earlier versions covered collaboration in general, 
 
 **How far this was tested.** On one made-up project, with two runs per version on Claude Opus 5.6, the previous draft left no record of a rejected idea in either run and offered it again in one. This version recorded it both times and kept the same candidates in the next session. Both versions correctly kept the direction after a failed overnight run. Known gaps: the file tends to run longer than its one-screen target, and Codex, Antigravity, Cursor, and long projects have not been measured.
 
+[v1.0.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v1.0.0
+[v0.8.2]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.2
+[v0.8.1]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.1
+[v0.8.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.0
+[v0.7.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.7.0
+[v0.6.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.6.0
+[v0.5.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.5.0
 [v0.4.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.4.0
 [v0.3.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.3.0
 [v0.2.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.2.0

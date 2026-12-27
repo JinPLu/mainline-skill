@@ -1,7 +1,9 @@
-"""Behavior tests for installation, policy isolation, refresh, uninstall, and doctor."""
+"""Behavior tests for 2-skill installation, legacy pruning, policy isolation, refresh, uninstall, and doctor."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -17,12 +19,19 @@ import mainline  # noqa: E402
 from harness import POLICY_END, POLICY_START, ROOT, InstallerCase, snapshot, split_managed  # noqa: E402
 
 
+SKILL_NAMES = ("mainline-discuss", "mainline-run")
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
 class InstallAndParityTests(InstallerCase):
-    SKILL_PATHS = {
-        "antigravity": ".gemini/config/skills/mainline",
-        "codex": ".agents/skills/mainline",
-        "claude": ".claude/skills/mainline",
-        "cursor": ".cursor/skills/mainline",
+    SKILL_ROOTS = {
+        "antigravity": ".gemini/config/skills",
+        "codex": ".agents/skills",
+        "claude": ".claude/skills",
+        "cursor": ".cursor/skills",
     }
     POLICY_PATHS = {
         "antigravity": ".gemini/GEMINI.md",
@@ -30,16 +39,35 @@ class InstallAndParityTests(InstallerCase):
         "claude": ".claude/CLAUDE.md",
     }
 
-    def test_all_four_hosts_receive_identical_skill_and_canonical_policy(self) -> None:
+    def test_all_four_hosts_receive_both_skills_recursively_and_canonical_policy(self) -> None:
         self.cli_ok("all")
 
-        expected_skill = (ROOT / "skills" / "mainline" / "SKILL.md").read_bytes()
         expected_policy = self.cli_ok("policy").stdout
+        expected_run_files = [
+            "SKILL.md",
+            "scripts/check_goal.py",
+            "references/hosts.md",
+            "references/peer-cli.md",
+        ]
 
-        for host, rel_skill in self.SKILL_PATHS.items():
-            skill_dir = self.home / rel_skill
-            self.assertEqual((skill_dir / "SKILL.md").read_bytes(), expected_skill, host)
-            self.assertTrue((skill_dir / ".mainline-version").is_file(), host)
+        for host, rel_root in self.SKILL_ROOTS.items():
+            for skill_name in SKILL_NAMES:
+                skill_dir = self.home / rel_root / skill_name
+                self.assertEqual(
+                    (skill_dir / "SKILL.md").read_bytes(),
+                    (ROOT / "skills" / skill_name / "SKILL.md").read_bytes(),
+                    f"{host}/{skill_name}",
+                )
+                self.assertTrue((skill_dir / ".mainline-version").is_file(), f"{host}/{skill_name}")
+                self.assertTrue((skill_dir / ".mainline-sha256").is_file(), f"{host}/{skill_name}")
+
+            run_dir = self.home / rel_root / "mainline-run"
+            for rel in expected_run_files:
+                self.assertEqual(
+                    (run_dir / rel).read_bytes(),
+                    (ROOT / "skills" / "mainline-run" / rel).read_bytes(),
+                    f"{host}/mainline-run/{rel}",
+                )
 
         for host, rel_policy in self.POLICY_PATHS.items():
             text = (self.home / rel_policy).read_text(encoding="utf-8")
@@ -48,19 +76,21 @@ class InstallAndParityTests(InstallerCase):
     def test_agy_alias_and_multi_host_selection_only_touch_requested_hosts(self) -> None:
         self.cli_ok("agy", "codex")
 
-        self.assertTrue((self.home / self.SKILL_PATHS["antigravity"] / "SKILL.md").is_file())
-        self.assertTrue((self.home / self.SKILL_PATHS["codex"] / "SKILL.md").is_file())
-        self.assertFalse((self.home / self.SKILL_PATHS["claude"]).exists())
-        self.assertFalse((self.home / self.SKILL_PATHS["cursor"]).exists())
+        for skill_name in SKILL_NAMES:
+            self.assertTrue((self.home / self.SKILL_ROOTS["antigravity"] / skill_name / "SKILL.md").is_file())
+            self.assertTrue((self.home / self.SKILL_ROOTS["codex"] / skill_name / "SKILL.md").is_file())
+        self.assertFalse((self.home / self.SKILL_ROOTS["claude"]).exists())
+        self.assertFalse((self.home / self.SKILL_ROOTS["cursor"]).exists())
 
-    def test_link_mode_symlinks_skill_without_writing_into_checkout(self) -> None:
+    def test_link_mode_symlinks_both_skills_without_writing_into_checkout(self) -> None:
         checkout_before = snapshot(ROOT / "skills")
         self.cli_ok("--link", "agy", "cursor")
 
         for host in ("antigravity", "cursor"):
-            dest = self.home / self.SKILL_PATHS[host]
-            self.assertTrue(dest.is_symlink(), host)
-            self.assertEqual(dest.resolve(), (ROOT / "skills" / "mainline").resolve())
+            for skill_name in SKILL_NAMES:
+                dest = self.home / self.SKILL_ROOTS[host] / skill_name
+                self.assertTrue(dest.is_symlink(), f"{host}/{skill_name}")
+                self.assertEqual(dest.resolve(), (ROOT / "skills" / skill_name).resolve())
         self.assertEqual(checkout_before, snapshot(ROOT / "skills"))
 
 
@@ -131,6 +161,144 @@ class IdempotenceAndIsolationTests(InstallerCase):
         self.assertEqual(path.read_bytes(), original)
 
 
+class LegacyPruningAndMigrationTests(InstallerCase):
+    def make_pristine_legacy_mainline(self, skill_root: Path, *, symlink_target: Path | None = None) -> Path:
+        dest = skill_root / "mainline"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if symlink_target is not None:
+            dest.symlink_to(symlink_target)
+            return dest
+        body = b"---\nname: mainline\ndescription: Use when testing legacy.\n---\nLegacy body.\n"
+        dest.mkdir()
+        (dest / "SKILL.md").write_bytes(body)
+        (dest / ".mainline-version").write_text("0.8.2\n", encoding="utf-8")
+        (dest / ".mainline-sha256").write_text(sha256_bytes(body) + "\n", encoding="ascii")
+        return dest
+
+    def make_pristine_legacy_long_run(self, skill_root: Path, *, symlink_target: Path | None = None) -> Path:
+        dest = skill_root / "long-run"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if symlink_target is not None:
+            dest.symlink_to(symlink_target)
+            return dest
+        files = {
+            "SKILL.md": b"---\nname: long-run\ndescription: Use when running overnight.\n---\nOld long run.\n",
+            "references/hosts.md": b"# Hosts\n",
+            "scripts/check_goal.py": b"print('ok')\n",
+        }
+        manifest = {}
+        for rel, data in files.items():
+            path = dest / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            manifest[rel] = sha256_bytes(data)
+        (dest / ".long-run-files.json").write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8")
+        return dest
+
+    def test_install_and_refresh_prune_pristine_legacy_skills_without_touching_clear_eyed(self) -> None:
+        codex_root = self.home / ".agents/skills"
+        agy_root = self.home / ".gemini/config/skills"
+
+        # Pristine copied legacy mainline + long-run on codex.
+        legacy_m = self.make_pristine_legacy_mainline(codex_root)
+        legacy_lr = self.make_pristine_legacy_long_run(codex_root)
+        self.write(self.home / ".codex/AGENTS.md", f"{POLICY_START}\nold policy\n{POLICY_END}\n")
+
+        # Symlinked legacy mainline + long-run on agy.
+        fake_src = self.temp_dir("old-repos")
+        old_m_src = fake_src / "mainline-skill/skills/mainline"
+        old_lr_src = fake_src / "long-run-skill/skills/long-run"
+        old_m_src.mkdir(parents=True)
+        old_lr_src.mkdir(parents=True)
+        agy_legacy_m = self.make_pristine_legacy_mainline(agy_root, symlink_target=old_m_src)
+        agy_legacy_lr = self.make_pristine_legacy_long_run(agy_root, symlink_target=old_lr_src)
+
+        # Sibling clear-eyed skills must NEVER be touched.
+        ce_read = self.write(codex_root / "clear-eyed-reading/SKILL.md", "---\nname: clear-eyed-reading\n---\nKeep.\n")
+        ce_rev = self.write(agy_root / "clear-eyed-review/SKILL.md", "---\nname: clear-eyed-review\n---\nKeep.\n")
+
+        # `refresh` discovers both hosts via legacy mainline / policy and preserves copy vs link mode!
+        done = self.cli_ok("refresh")
+        self.assertIn("pruned legacy mainline", done.stdout)
+        self.assertIn("pruned legacy long-run", done.stdout)
+
+        # Both legacy dirs/symlinks are gone on both hosts.
+        for path in (legacy_m, legacy_lr, agy_legacy_m, agy_legacy_lr):
+            self.assertFalse(path.exists() or path.is_symlink(), path)
+
+        # Codex received copy installs; agy preserved symlink mode!
+        for skill_name in SKILL_NAMES:
+            codex_dest = codex_root / skill_name
+            agy_dest = agy_root / skill_name
+            self.assertTrue(codex_dest.is_dir() and not codex_dest.is_symlink())
+            self.assertTrue(agy_dest.is_symlink())
+            self.assertEqual(agy_dest.resolve(), (ROOT / "skills" / skill_name).resolve())
+
+        # Sibling clear-eyed skills untouched; old symlink targets untouched.
+        self.assertEqual(ce_read.read_text(encoding="utf-8"), "---\nname: clear-eyed-reading\n---\nKeep.\n")
+        self.assertEqual(ce_rev.read_text(encoding="utf-8"), "---\nname: clear-eyed-review\n---\nKeep.\n")
+        self.assertTrue(old_m_src.is_dir())
+        self.assertTrue(old_lr_src.is_dir())
+
+        # Doctor is completely clean with 0 errors and 0 warnings.
+        code, report = self.doctor_json()
+        self.assertEqual(code, 0)
+        self.assertEqual(report["summary"]["error"], 0)
+        self.assertEqual(report["summary"]["warn"], 0)
+
+    def test_modified_or_unmarked_legacy_skills_are_preserved(self) -> None:
+        claude_root = self.home / ".claude/skills"
+        codex_root = self.home / ".agents/skills"
+
+        # Modified legacy mainline (extra personal note) + modified long-run (edited SKILL.md).
+        mod_m = self.make_pristine_legacy_mainline(claude_root)
+        self.write(mod_m / "personal-notes.md", "Keep my notes!\n")
+        mod_lr = self.make_pristine_legacy_long_run(claude_root)
+        (mod_lr / "SKILL.md").write_bytes((mod_lr / "SKILL.md").read_bytes() + b"\nMy edit.\n")
+
+        # Unmarked legacy dirs (no markers/manifest) and foreign symlink on codex.
+        unmarked_m = self.write(codex_root / "mainline/SKILL.md", "---\nname: mainline\n---\nCustom.\n").parent
+        foreign_target = self.temp_dir("custom-lr")
+        foreign_lr = codex_root / "long-run"
+        foreign_lr.symlink_to(foreign_target)
+
+        done = self.cli_ok("claude", "codex")
+        self.assertIn("kept non-managed or modified legacy mainline", done.stdout)
+        self.assertIn("kept non-managed or modified legacy long-run", done.stdout)
+
+        # All four modified/unmarked/foreign legacy entries remain intact!
+        self.assertTrue((mod_m / "personal-notes.md").is_file())
+        self.assertIn(b"My edit.", (mod_lr / "SKILL.md").read_bytes())
+        self.assertTrue((unmarked_m / "SKILL.md").is_file())
+        self.assertTrue(foreign_lr.is_symlink() and foreign_lr.resolve() == foreign_target)
+
+        # New skills were still installed cleanly, and doctor warns (does not error) about legacy dirs.
+        code, report = self.doctor_json()
+        self.assertEqual(code, 0)
+        warns = [x["check"] for x in report["global"] if x["severity"] == "warn"]
+        self.assertEqual(warns.count("legacy-skill-present"), 4)
+
+    def test_rollback_restores_pruned_legacy_skills_on_late_failure(self) -> None:
+        claude_root = self.home / ".claude/skills"
+        self.make_pristine_legacy_mainline(claude_root)
+        self.make_pristine_legacy_long_run(claude_root)
+        policy = self.write(self.home / ".claude/CLAUDE.md", "# Private\n")
+        before = snapshot(self.home)
+
+        original_replace = os.replace
+
+        def fail_policy(src, dst):
+            if Path(dst) == policy:
+                raise OSError("simulated failure after pruning")
+            return original_replace(src, dst)
+
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        with patch.dict(os.environ, env, clear=True), patch.object(os, "replace", fail_policy), \
+             redirect_stdout(StringIO()), self.assertRaisesRegex(OSError, "simulated failure"):
+            mainline.parse_and_run(["claude"])
+        self.assertEqual(snapshot(self.home), before)
+
+
 class OwnershipAndPreflightTests(InstallerCase):
     def test_invalid_source_markers_block_install_refresh_and_policy_but_not_removal(self) -> None:
         checkout = self.checkout_copy("1.0.0")
@@ -154,17 +322,18 @@ class OwnershipAndPreflightTests(InstallerCase):
         agents.mkdir()
         alias = self.home / "alias"
         alias.symlink_to(agents, target_is_directory=True)
-        dest = agents / "skills/mainline"
+        dest = agents / "skills/mainline-discuss"
         before = snapshot(self.home), snapshot(checkout)
         cases = [
             {"CODEX_HOME": str(dest)},
-            {"CODEX_HOME": str(checkout / "skills/mainline")},
+            {"CODEX_HOME": str(checkout / "skills/mainline-discuss")},
+            {"CODEX_HOME": str(checkout / "skills/mainline-run")},
             {"CLAUDE_CONFIG_DIR": str(alias)},
             {"CLAUDE_CONFIG_DIR": str(dest / "nested")},
-            {"CODEX_HOME": str(self.home / ".claude/skills/mainline")},
+            {"CODEX_HOME": str(self.home / ".claude/skills/mainline-run")},
         ]
         if (self.home / ".AGENTS").exists():
-            cases.append({"CODEX_HOME": str(dest.with_name("MAINLINE"))})
+            cases.append({"CODEX_HOME": str(dest.with_name("MAINLINE-DISCUSS"))})
         for env in cases:
             with self.subTest(env=env):
                 failed = self.cli("--link", "--force", "all", checkout=checkout, env_extra=env)
@@ -176,7 +345,7 @@ class OwnershipAndPreflightTests(InstallerCase):
         old, new = self.checkout_copy("1.0.0"), self.checkout_copy("2.0.0")
         self.cli_ok("--link", "codex", checkout=old)
         alias = self.home / "alias"
-        alias.symlink_to(self.home / ".agents/skills/mainline", target_is_directory=True)
+        alias.symlink_to(self.home / ".agents/skills/mainline-discuss", target_is_directory=True)
         env = {"CODEX_HOME": str(alias)}
         before = snapshot(self.home), snapshot(old), snapshot(new)
         for args in [("refresh",), ("uninstall", "codex")]:
@@ -187,10 +356,10 @@ class OwnershipAndPreflightTests(InstallerCase):
                 self.assertEqual((snapshot(self.home), snapshot(old), snapshot(new)), before)
 
     def test_refuses_unmarked_or_modified_skill_dir_unless_forced(self) -> None:
-        custom = self.home / ".gemini" / "config" / "skills" / "mainline"
+        custom = self.home / ".gemini" / "config" / "skills" / "mainline-discuss"
         self.write(
             custom / "SKILL.md",
-            "---\nname: mainline\ndescription: Use when testing.\n---\nCustom fork.\n",
+            "---\nname: mainline-discuss\ndescription: Use when testing.\n---\nCustom fork.\n",
         )
         self.write(custom / "notes.md", "Do not delete automatically.\n")
         before = snapshot(self.home)
@@ -215,10 +384,10 @@ class OwnershipAndPreflightTests(InstallerCase):
         self.assertEqual(snapshot(checkout), before)
         self.assertFalse((self.home / ".agents").exists())
 
-    def test_managed_edits_survive_refresh_reinstall_and_uninstall(self) -> None:
+    def test_managed_edits_to_nested_files_survive_refresh_reinstall_and_uninstall(self) -> None:
         self.cli_ok("codex", "claude")
-        skill = self.home / ".claude/skills/mainline/SKILL.md"
-        skill.write_bytes(skill.read_bytes() + b"\nMy local edit.\n")
+        nested = self.home / ".claude/skills/mainline-run/references/hosts.md"
+        nested.write_bytes(nested.read_bytes() + b"\nMy local edit.\n")
         before = snapshot(self.home)
         for args in [("refresh",), ("--link", "codex", "claude"), ("uninstall", "codex", "claude")]:
             with self.subTest(args=args):
@@ -227,33 +396,40 @@ class OwnershipAndPreflightTests(InstallerCase):
                 self.assertIn("preserving local changes", result.stderr)
                 self.assertEqual(snapshot(self.home), before)
         self.cli_ok("--force", "claude")
-        self.assertEqual(skill.read_bytes(), (ROOT / "skills/mainline/SKILL.md").read_bytes())
+        self.assertEqual(
+            nested.read_bytes(),
+            (ROOT / "skills/mainline-run/references/hosts.md").read_bytes(),
+        )
 
     def test_copy_survives_an_upgrade_without_git_history(self) -> None:
         old = self.checkout_copy("0.1.0")
-        skill = old / "skills/mainline/SKILL.md"
+        skill = old / "skills/mainline-discuss/SKILL.md"
         skill.write_bytes(skill.read_bytes() + b"\nPrevious skill body.\n")
         self.cli_ok("codex", checkout=old)
         self.cli_ok("refresh", checkout=self.checkout_copy("0.2.0"))
-        current = self.home / ".agents/skills/mainline/SKILL.md"
-        self.assertEqual(current.read_bytes(), (ROOT / "skills/mainline/SKILL.md").read_bytes())
+        current = self.home / ".agents/skills/mainline-discuss/SKILL.md"
+        self.assertEqual(current.read_bytes(), (ROOT / "skills/mainline-discuss/SKILL.md").read_bytes())
 
     def test_pre_checksum_copy_matches_release_contents_even_after_renumbering(self) -> None:
         repo = self.checkout_copy("5.0.0")
-        source = repo / "skills/mainline/SKILL.md"
+        source = repo / "skills/mainline-discuss/SKILL.md"
         current = source.read_bytes()
         source.write_bytes(current + b"\nPrior release.\n")
         self.cli_ok("codex", checkout=repo)
-        dest = self.home / ".agents/skills/mainline"
+        dest = self.home / ".agents/skills/mainline-discuss"
         (dest / ".mainline-sha256").unlink()
 
         def git(*args: str) -> None:
-            subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True,
-                           env={"HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1",
-                                "PATH": os.environ["PATH"]})
+            subprocess.run(
+                ["git", *args],
+                cwd=repo,
+                check=True,
+                capture_output=True,
+                env={"HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.environ["PATH"]},
+            )
 
         git("init", "-q")
-        git("add", "VERSION", "skills/mainline/SKILL.md")
+        git("add", "VERSION", "skills/mainline-discuss/SKILL.md")
         git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "Release")
         git("tag", "v0.1.0")
         source.write_bytes(current)
@@ -268,7 +444,7 @@ class OwnershipAndPreflightTests(InstallerCase):
 
     def test_unverified_checksum_or_unmarked_edit_cannot_be_removed(self) -> None:
         self.cli_ok("codex")
-        dest = self.home / ".agents/skills/mainline"
+        dest = self.home / ".agents/skills/mainline-discuss"
         record = dest / ".mainline-sha256"
         record.write_text("corrupt")
         before = snapshot(self.home)
@@ -284,7 +460,6 @@ class OwnershipAndPreflightTests(InstallerCase):
         self.assertEqual(before, snapshot(self.home))
 
     def test_multi_host_preflight_aborts_before_any_partial_write(self) -> None:
-        # Corrupt Claude's policy markers and confirm `all` writes nothing to Antigravity or Codex.
         self.write(self.home / ".claude" / "CLAUDE.md", f"{POLICY_START}\nunclosed\n")
         before = snapshot(self.home)
 
@@ -339,7 +514,7 @@ class OwnershipAndPreflightTests(InstallerCase):
                 self.assertEqual(output.getvalue(), "")
 
     def test_failed_rollback_keeps_original_for_recovery(self) -> None:
-        self.write(self.home / ".agents/skills/mainline/notes.md", "My local notes.\n")
+        self.write(self.home / ".agents/skills/mainline-discuss/notes.md", "My local notes.\n")
         original = Path.rename
 
         def fail_restore(src, dst):
@@ -363,11 +538,12 @@ class OwnershipAndPreflightTests(InstallerCase):
             self.assertEqual(mainline.parse_and_run(["codex"]), 0)
         self.assertIn("changes applied", errors.getvalue())
         self.assertIn("cleanup denied", errors.getvalue())
-        self.assertTrue((self.home / ".agents/skills/mainline/SKILL.md").is_file())
+        self.assertTrue((self.home / ".agents/skills/mainline-discuss/SKILL.md").is_file())
+        self.assertTrue((self.home / ".agents/skills/mainline-run/SKILL.md").is_file())
         self.assertIn(POLICY_END, (self.home / ".codex/AGENTS.md").read_text())
 
     def test_failed_policy_verification_restores_forced_entry_and_user_file(self) -> None:
-        self.write(self.home / ".agents/skills/mainline/notes.md", "My local notes.\n")
+        self.write(self.home / ".agents/skills/mainline-discuss/notes.md", "My local notes.\n")
         policy = self.write(self.home / ".claude/CLAUDE.md", "# Keep this.\n")
         before = snapshot(self.home)
         original_replace = os.replace
@@ -393,19 +569,18 @@ class RefreshAndUninstallTests(InstallerCase):
         self.cli_ok("--link", "agy", checkout=older)
         self.cli_ok("--copy", "codex", checkout=older)
 
-        # Refresh from the current checkout: agy stays a symlink (retargeted to ROOT),
-        # codex stays a copy updated to the current version, claude & cursor remain uninstalled.
         self.cli_ok("refresh")
 
-        agy_skill = self.home / ".gemini" / "config" / "skills" / "mainline"
-        codex_skill = self.home / ".agents" / "skills" / "mainline"
-        self.assertTrue(agy_skill.is_symlink())
-        self.assertEqual(agy_skill.resolve(), (ROOT / "skills" / "mainline").resolve())
-        self.assertFalse(codex_skill.is_symlink())
-        self.assertEqual(
-            (codex_skill / ".mainline-version").read_text(encoding="utf-8").strip(),
-            (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
-        )
+        for skill_name in SKILL_NAMES:
+            agy_skill = self.home / ".gemini" / "config" / "skills" / skill_name
+            codex_skill = self.home / ".agents" / "skills" / skill_name
+            self.assertTrue(agy_skill.is_symlink())
+            self.assertEqual(agy_skill.resolve(), (ROOT / "skills" / skill_name).resolve())
+            self.assertFalse(codex_skill.is_symlink())
+            self.assertEqual(
+                (codex_skill / ".mainline-version").read_text(encoding="utf-8").strip(),
+                (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
+            )
         self.assertFalse((self.home / ".claude").exists())
         self.assertFalse((self.home / ".cursor").exists())
 
@@ -419,9 +594,10 @@ class RefreshAndUninstallTests(InstallerCase):
         self.cli_ok("uninstall", "agy", "codex")
 
         self.assertEqual(gemini.read_text(encoding="utf-8"), user_text)
-        self.assertFalse((self.home / ".gemini" / "config" / "skills" / "mainline").exists())
+        for skill_name in SKILL_NAMES:
+            self.assertFalse((self.home / ".gemini" / "config" / "skills" / skill_name).exists())
+            self.assertFalse((self.home / ".agents" / "skills" / skill_name).exists())
         self.assertFalse((self.home / ".codex" / "AGENTS.md").exists())
-        self.assertFalse((self.home / ".agents" / "skills" / "mainline").exists())
 
 
 class DoctorTests(InstallerCase):
@@ -438,12 +614,22 @@ class DoctorTests(InstallerCase):
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 0)
         self.assertEqual(report["summary"]["error"], 0)
+        ok_skills = [(x["host"], x["skill"]) for x in report["global"] if x["check"] == "skill-ok"]
+        self.assertCountEqual(
+            ok_skills,
+            [
+                ("antigravity", "mainline-discuss"),
+                ("antigravity", "mainline-run"),
+                ("codex", "mainline-discuss"),
+                ("codex", "mainline-run"),
+            ],
+        )
 
-    def test_doctor_detects_global_policy_and_skill_drift(self) -> None:
+    def test_doctor_detects_global_policy_and_multi_skill_drift(self) -> None:
         project = self.temp_dir("project")
         self.cli_ok("agy")
         policy_file = self.home / ".gemini" / "GEMINI.md"
-        skill_file = self.home / ".gemini" / "config" / "skills" / "mainline" / "SKILL.md"
+        nested_file = self.home / ".gemini" / "config" / "skills" / "mainline-run" / "references" / "peer-cli.md"
 
         original_policy = policy_file.read_text(encoding="utf-8")
         for broken_text, expected_check in (
@@ -459,22 +645,20 @@ class DoctorTests(InstallerCase):
                 self.assertEqual(checks, [expected_check])
         policy_file.write_text(original_policy, encoding="utf-8")
 
-        skill_file.write_text(skill_file.read_text(encoding="utf-8") + "\nDrift.\n", encoding="utf-8")
+        nested_file.write_text(nested_file.read_text(encoding="utf-8") + "\nDrift.\n", encoding="utf-8")
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 1)
         self.assertEqual(
-            [x["check"] for x in report["global"] if x["severity"] == "error"],
-            ["skill-drift"],
+            [(x["check"], x.get("skill")) for x in report["global"] if x["severity"] == "error"],
+            [("skill-drift", "mainline-run")],
         )
 
     def test_project_checks_require_zero_init_and_grade_links_accurately(self) -> None:
         project = self.temp_dir("project")
-        # Plain project with no docs/project is completely clean without any init step.
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 0)
         self.assertEqual(report["projects"][0]["findings"], [])
 
-        # A nested document with neither entry is an error.
         self.write(project / "docs" / "project" / "discussions" / "topic.md", "# Topic\n")
         code, report = self.doctor_json("--project", str(project))
         self.assertEqual(code, 1)
@@ -483,7 +667,6 @@ class DoctorTests(InstallerCase):
             [("error", "entry-missing")],
         )
 
-        # Valid links, anchors, URLs, code examples, and missing runtime outputs (warn only).
         self.write(
             project / "docs" / "project" / "README.md",
             "# State\n\n"
@@ -500,7 +683,6 @@ class DoctorTests(InstallerCase):
         self.assertEqual([f["check"] for f in findings], ["missing-artifact-link"])
         self.assertEqual(findings[0]["severity"], "warn")
 
-        # Broken tracked document link is an error, and doctor mutates nothing.
         self.write(
             project / "docs" / "project" / "README.md",
             "- [Broken](plans/missing-plan.md)\n",
@@ -577,7 +759,6 @@ class DoctorTests(InstallerCase):
     def test_mainline_limits_and_tables_are_read_only_warnings(self) -> None:
         project = self.temp_dir("project")
         entry = project / "docs" / "project" / "MAINLINE.md"
-        # Eight table letters, three characters in [字], and 1,989 more visible characters.
         body = (
             "---\ntitle: ignored\n---\n"
             "```md\n[Example](missing.md)\n```\n"
@@ -620,19 +801,16 @@ class DoctorTests(InstallerCase):
         self.assertIn("PROJECTS (0 checked, 0 with errors)", text_out)
 
     def test_default_doctor_checks_cwd_only_when_docs_project_exists(self) -> None:
-        # Without cwd/docs/project, cwd is skipped cleanly.
         code, report = self.doctor_json()
         self.assertEqual(code, 0)
         self.assertEqual(report["projects"], [])
 
-        # With a valid cwd/docs/project, default doctor checks cwd.
         self.write(self.workdir / "docs" / "project" / "README.md", "# Current Project\n")
         code, report = self.doctor_json()
         self.assertEqual(code, 0)
         self.assertEqual([p["path"] for p in report["projects"]], [str(self.workdir.resolve())])
         self.assertEqual(report["projects"][0]["findings"], [])
 
-        # Broken link in cwd/docs/project is reported by default doctor.
         self.write(
             self.workdir / "docs" / "project" / "README.md",
             "- [Missing](plans/missing.md)\n",
@@ -644,7 +822,6 @@ class DoctorTests(InstallerCase):
             [f["check"] for f in report["projects"][0]["findings"]], ["dead-link"]
         )
 
-        # Explicit --project checks only that project, ignoring cwd.
         explicit = self.temp_dir("explicit-project")
         code, report = self.doctor_json("--project", str(explicit))
         self.assertEqual(code, 0)

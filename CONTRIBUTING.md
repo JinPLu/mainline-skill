@@ -7,9 +7,9 @@ Contributions, sanitized failure reports, and short improvements are welcome.
 Every part of this repository passes four checks, in this order: it is necessary, it is concise, it leaves to the host what the host already does, and it keeps goals and spending in human hands.
 
 1. **Add a rule only for a failure someone saw,** and say which one in the pull request. Subtract before adding.
-2. **Put it in the right place.** The method for finding and holding a direction belongs in `skills/mainline/SKILL.md`. A preference that must hold before any skill loads belongs in `policy/global.md`. Reviewing belongs to [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills) and unattended runs to [Long Run Skill](https://github.com/JinPLu/long-run-skill).
+2. **Put it in the right place.** Standing invariants and the 4-skill router belong in `policy/global.md` (≤220 words). Synchronous direction and `MAINLINE.md` stewardship belong in `skills/mainline-discuss/SKILL.md` (≤450 words, single file). Multi-hour and unattended open-space runs belong in `skills/mainline-run/` (`SKILL.md`, `scripts/check_goal.py`, `references/hosts.md`, `references/peer-cli.md`). Reading papers and read-only reviews belong to [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills).
 3. **Give the reason with the rule.** An agent that knows why can tell what a rule covers.
-4. **Keep the skill a single file** in plain, platform-neutral English. It answers in the user's language.
+4. **Write plain, platform-neutral English** in skill instructions; they follow the user's language at runtime.
 5. **Protect privacy.** Never commit unpublished work, private transcripts, credentials, or personal paths.
 
 ## Before You Commit
@@ -20,7 +20,5 @@ git diff --check
 ```
 
 Use the [decision and routing cases](evals/decisions.md) to compare no skill, a released tag and the candidate under the same conditions. Score the decision separately from the document structure.
-
-When the skill's wording changes, compare the old and new versions on a small made-up project, in fresh sessions: propose a direction, have the user reject it, then continue in a new session. Read what was written to `MAINLINE.md` and whether the rejected idea comes back. A single run varies a lot, so repeat it.
 
 When behavior or commands change, update both READMEs, both changelogs, and `VERSION` together.

@@ -3,7 +3,8 @@
 Run each request in a fresh temporary repository with only the shared fixture below.
 Keep the host, model, effort, permissions, other instructions and available tools fixed.
 Compare no Mainline, the previous release, and the candidate by changing only
-`.agents/skills/mainline/SKILL.md` (or the equivalent native path).
+`.agents/skills/mainline-discuss/SKILL.md` (or `.agents/skills/mainline/SKILL.md`
+for pre-1.0 releases, or the equivalent native path).
 Limit file reads to the temporary project in every arm. Check the tool trace for
 reads outside it. A hidden catalog entry alone cannot prevent a direct file read.
 Mark contaminated trials invalid and report them alongside the reruns.

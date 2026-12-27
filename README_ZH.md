@@ -1,4 +1,4 @@
-# Mainline Skill · 项目主线技能
+# Mainline Skill · 项目主线与开放长跑技能
 
 [English](README.md) | **简体中文**
 
@@ -6,34 +6,69 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![支持平台](https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%B9%B3%E5%8F%B0-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor-2563EB)](#快速开始)
 
-**和你一起想清楚项目到底想给出什么，写下来，让之后的每个 AI 会话都接着它往下做。**
+**和前沿模型一起定清项目主线，再把开放空间的多小时与过夜探索干净交出去，不缩水、不跑偏、不堆弱模型脚手架。**
 
-一个项目有多个 Agent、很多会话同时推进时，方向很容易漂：每个新会话都提出一条新主线，你否掉的想法换个名字又回来，一次实验失败就被当成推倒重来的理由。**Mainline（`mainline`）** 是一个 Agent 技能：它和你一起把方向定下来，写进一份简短的文件 `docs/project/MAINLINE.md`，之后涉及方向取舍时先读它。
+本仓库提供主线推进层的两个技能与极薄常驻底盘，支持 Claude Code、Codex、Antigravity 与 Cursor：
+
+- **`mainline-discuss`** — 以锋利同事的方式同步讨论方向、贡献与路线取舍，把已定内容收在一屏可读的 `docs/project/MAINLINE.md` 中。
+- **`mainline-run`** — 吸收原 `long-run`，承接开放空间的多小时与无人值守长跑（有无 `docs/project/MAINLINE.md` 均可使用）：出发前只读对齐、不可变 `TASK.md` 任务契约、启动即创建/续写并随产出落盘的增量 `MORNING_REPORT.md` 与底部 **Handoff** 接力、异步非阻塞同行 CLI 复核，以及离线启动预检脚本 `scripts/check_goal.py`。
+
+## 整体架构：双仓四技能
+
+本仓库与 [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) 共同构成“双仓四技能 + 薄全局底盘”协作体系：
+
+```text
++-------------------------------------------------------------------------------+
+|  Standing Global Policy (policy/global.md, <=220 words)                       |
+|  Read-only review precedence | Primary-text paper checks | 4-skill router     |
++-------------------------------------------------------------------------------+
+                                        |
+                   +--------------------+--------------------+
+                   v                                         v
++-------------------------------------+   +-------------------------------------+
+|  Progress Layer (this repo)         |   |  Verification Layer                 |
+|  mainline-skill                     |   |  clear-eyed-skills                  |
+|                                     |   |                                     |
+|  - mainline-discuss                 |   |  - clear-eyed-reading               |
+|    Settle direction & trade-offs    |   |    2-min quick read, deep read &    |
+|    (sole writer of MAINLINE.md)     |   |    primary-text paper audit         |
+|                                     |   |                                     |
+|  - mainline-run                     |   |  - clear-eyed-review                |
+|    Open-space multi-hour/overnight  |   |    Strictly read-only PR, plan,     |
+|    runs (with or without MAINLINE)  |   |    budget & project audit           |
++------------------+------------------+   +------------------+------------------+
+                   | read/write (discuss only)               | read-only
+                   +--------------------+--------------------+
+                                        v
+                docs/project/MAINLINE.md  (shared project memory)
+```
+
+| 仓库 | 技能 | 职责边界 | `docs/project/MAINLINE.md` 权限 |
+| --- | --- | --- | --- |
+| 本仓（推进层） | `mainline-discuss` | 同步定方向、锚贡献、做路线取舍并维护主线页 | 唯一维护者（读 / 写） |
+| 本仓（推进层） | `mainline-run` | 开放空间多小时与过夜运行、交付 `MORNING_REPORT.md` | 只读（无该文件也可直接运行） |
+| [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills)（核验层） | `clear-eyed-reading` | 论文两分钟速读、按需复现级精读与一手原文近邻核验 | 只读 |
+| [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills)（核验层） | `clear-eyed-review` | 严格只读的代码、方案、预算与跨会话全局复查 | 只读 |
 
 ## 它能帮你做什么
 
-- **你来选，Agent 去验证。** 问题、洞察和贡献只按你的话改。它们靠哪几条判断撑着，由 Agent 在你批准的花费内去验证；证据指向更好的洞察时，它会写成提议给你。
-- **否决理由留得住。** 从第一次讨论起，就用你的原话记下标准和反对意见，后面的想法都要对照它。
-- **给你真正可选的方案。** 方向没定时，把两三个候选并排摆出来：一句话的洞察、社区能得到什么、和最近的工作差在哪、什么结果会放弃它。
-- **回答从主线说起。** 问进展时，先说项目想给出什么，每块贡献走到哪了，哪几条判断成立、倒了、还没验，这意味着什么，再说实验细节。
-- **派单前先说你能拿到什么。** 在投入算力或把阶段任务交给另一个会话/小队之前，先写明到手哪件实物或公开分数、对应哪条判断与贡献、哪些范围锁死不许缩水，以及预计花费；分不清差别的实验会直接建议不跑。
-- **判断倒了，换来的是更好的想法，不是更小的。** Agent 会回到真实应用、领域里没答的问题和你自己的结果，提出价值不低于原来的替代，而不是把说法收窄或接着调参。
-- **新解释可以并排比较。** 未测的候选和你的回应会保留。如果对同一批证据有了新解释，Agent 会并排列出它多解释了什么。
-- **先看验证依据，再决定要不要投入。** 科研、混合项目和工程项目分别对照公开基准或真实工作负载，写明新增与复用的部分。已有工具够用时，就把精力留给下一个问题。
-- **重大取舍多一份独立意见。** 复核者先看原始证据，主会话再裁决分歧。无法独立验证时会标明缺口。
+- **面向前沿模型，去掉弱模型脚手架。** 依据 Anthropic、OpenAI 与 Google 官方指南精简：移除预设多步路线清单、固定转向次数、每轮硬填槽位、`MAINLINE.md` 字数行数硬卡导致的措辞折腾，以及单轮讨论自动拉起子代理，让强模型把注意力花在真实证据上。
+- **你定目标，Agent 验证与权衡（`mainline-discuss`）。** 问题、洞见、贡献、已批下一步与否决原话只按你的话改；证据只更新对应实测条件下的判断状态，绝不跨条件乱判证伪。锚定真实瓶颈、先测最简免训练上限、通过 `clear-eyed-reading` 核查近邻论文一手原文，像锋利同事一样直接交流。
+- **开放空间执行，不缩水、随时可交付（`mainline-run`）。** 吸收原 `long-run`，无论项目有没有 `docs/project/MAINLINE.md` 均可直接使用。出发前保持只读对齐，在**执行期不可变的 `TASK.md`** 中只锁死真实目标、完整分母标准、硬边界与无条件截止时间，把方法、实验顺序和证据驱动转向完全交给模型。执行一开始、展开探索前就先创建或续写 `MORNING_REPORT.md`，每次计算产出证据时把阶段结果与原始产物一并落盘，并在底部同步维护 **Handoff** 接力块；附带离线启动预检 `scripts/check_goal.py`（超 800 字符告警、≥4,000 字符报错）与精简宿主说明 `references/hosts.md`。
+- **严格非阻塞的同行复核。** 单轮主线讨论从不自动拉起子代理。长跑中的隔离只读同行 CLI 复核（`references/peer-cli.md`）仅在可用、获准且在剩余窗口内异步执行时启用；遇到无头环境、无权限或超时则立即跳过，由执行者亲自核对原始文件并在晨报披露缺口，绝不卡死交付。
+- **全局底盘兜底只读复查优先。** 即使在默认省略技能描述的宿主（如 Codex）上，混合“复查并修复/提交/启动”的请求本轮也会保持严格只读，等你下一轮确认后再动手。
 
-## 文件长什么样
+## `docs/project/MAINLINE.md` 长什么样
 
-方向待选和已选时都用同样的两张表，最多 55 行，同时不超过 2,000 个可见非空白字符。下面是一个虚构项目的缩略示例。
+方向待选和已选都用两张表收在一屏内，长记录分流到同目录 `DECISIONS.md`（超出一屏时 `doctor` 会给出非阻塞提示）：
 
 > **主线**<br>
 > **状态**：已选 2026-12-22：“就做这个，维护者缺的不是更多意见，是知道哪条该停下来。” · **模式**：研究
 >
-> ***想给领域什么（只按用户的话改）***<br>
 > **问题**：审查意见很多，维护者分不清哪条值得停下合并。<br>
 > **洞察**：很多坏改动不是没人看见，而是有人提对了疑问，却没人把它当成停下的理由。
 >
-> | 贡献槽位 | 唯一新做还是复用 | 谁用来做什么 | 公开指标 |
+> | 贡献槽位 | 新做还是复用 | 谁用来做什么 | 公开指标（可运行？） |
 > | --- | --- | --- | --- |
 > | 评测基准 | **新**：关联疑问与回滚原因的样本 | 维护者验证提醒效果 | 固定提醒率下的召回率（未核） |
 > | 运行框架 | 复用公开 PR 解析工具 | 研究者回放审查 | 40 个仓库的回滚率对比（已跑通） |
@@ -41,25 +76,24 @@
 > | 训练策略 | 复用现成模型，无新增训练 | 研究者跑基线 | 无需训练 |
 > | 模型与接口 | 复用原生打分接口 | 维护者对照排序 | 接口回放（未核） |
 >
+> **近邻工作**：公开 PR 审查基准只评意见有用性，不测拦下回滚的召回率（已核原文）。<br>
 > **什么算好想法**：“我在意的是维护者真正头疼的事，不是能不能刷出一个干净的数。”
 >
-> ***靠什么撑着（随证据改）***
->
-> | 判断，最要紧的在前 | 现在 | 最强的证据 | 倒了会怎样 |
+> | 判断（最要紧的在前） | 状态 | 证据与条件 | 倒了会怎样 |
 > | --- | --- | --- | --- |
-> | 审查时提的疑问，说中了后来回滚的原因 | 没验 | 还没有 | 洞察不成立 |
-> | 有疑问的改动更常被回滚 | 成立 | 40 个仓库里是两倍 | 疑问只是噪声 |
-> | 这不是改动大小或仓库造成的 | 没验 | 还没有 | 改为研究大改动 |
+> | 审查时提的疑问，说中了后来回滚的原因 | 未验 | 还没有 | 洞察不成立 |
+> | 有疑问的改动更常被回滚 | 成立 | 40 个公开仓库中为两倍 | 疑问只是噪声 |
+> | 这不是改动大小或仓库造成的 | 未验 | 还没有 | 改为研究大改动 |
 >
-> **下一步** — **到手什么**：100 个回滚改动的判读表（无论正负都能当公开评测种子） · **判断与判据**：验第一条，对上一半以上继续 · **锁死范围**：含逻辑与安全类疑问，不缩成命名类 · **花费**：两人半天，不用 GPU。
+> **下一步** — **到手**：100 个回滚改动的判读表 · **判断与判据**：验第一条，对上一半以上继续 · **锁死范围**：含逻辑与安全类疑问 · **花费**：两人半天，不用 GPU。
 >
-> **已排除**：只做命名类意见：“代码审查能缩小到‘命名’吗？”
+> **已排除**：只做命名类意见（“代码审查能缩小到‘命名’吗？”）。
 
 ## 快速开始
 
-在 Codex 中用 `$mainline`，在 Claude Code 或 Antigravity 中用 `/mainline` 可直接指定技能。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认在初始清单里只列名称和路径。
+在 Codex 中可用 `$mainline-discuss` / `$mainline-run`，在 Claude Code 或 Antigravity 中可用 `/mainline-discuss` / `/mainline-run` 直接指定技能。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认不在初始目录展示技能描述。
 
-只需要 `bash` 和 `python3`，没有其他依赖。
+只需要 `bash` 和 `python3`，无其他依赖。
 
 ```sh
 git clone https://github.com/JinPLu/mainline-skill.git
@@ -67,65 +101,66 @@ cd mainline-skill
 ./install.sh claude codex    # 也可以是 agy、cursor 或 all
 ```
 
-之后照常谈方向就会触发，也可以把 `/mainline` 放在消息开头（Codex 中用 `$mainline`）：
+使用示例：
 
 ```text
-# 方向没定
-/mainline 读一下项目记录和现有结果，告诉我现在到底在押什么，再给我几个可以选的方向
+# 方向讨论
+/mainline-discuss 读一下项目记录和现有结果，告诉我真正卡住的瓶颈是什么，再比较目前几条候选路线
 
-# 讨论很散，需要收拢
-/mainline 承接前几轮讨论，按贡献整理，把我否掉的和理由都记进去
-
-# 长跑之后
-/mainline 昨晚训练没有提升，这影响的是方向，还是只影响这次检验？
+# 过夜开放空间长跑（有无 docs/project/MAINLINE.md 均可）
+/mainline-run 对齐今晚到明早七点的过夜运行，锁死全分母标准并起草 TASK.md
 ```
+
+### 从旧版 `mainline` / `long-run` 升级
+
+原单个 `mainline` 技能已拆分为 `mainline-discuss` 与 `mainline-run`，原 `long-run` 已并入 `mainline-run`。
+
+```sh
+git pull && ./install.sh refresh
+```
+
+- 安装或执行 `refresh` 时，安装器会自动安全清理经校验未改动的旧版受管 `mainline`（匹配 `.mainline-sha256`、本地发布标签或受管软链）与 `long-run`（匹配 `.long-run-files.json` 或受管软链）目录。
+- 任何带本地修改或未标记的旧目录都会原样保留（并由 `./install.sh doctor` 提示），同目录的 `clear-eyed-*` 技能绝不会被触碰。
+- Cursor 用户请同步运行 `./install.sh policy --clipboard`，将 `Settings → Rules → User Rules` 中的旧标记区块替换为新版。
 
 ### 会装上什么
 
 | 内容 | 装到哪里 | 作用 |
 | --- | --- | --- |
-| [技能正文](skills/mainline/SKILL.md) | 宿主的技能目录 | 寻找、质疑、敲定或更换项目方向时加载。 |
-| [常驻约定](policy/global.md) | 宿主全局规则文件里的一段标记区块 | 一直生效。要求 Agent 提方向前先读主线文件，并设定通用的协作偏好。 |
+| [`mainline-discuss`](skills/mainline-discuss/SKILL.md) | `<宿主技能目录>/mainline-discuss/` | 同步讨论方向、贡献与维护 `MAINLINE.md`。 |
+| [`mainline-run`](skills/mainline-run/SKILL.md) | `<宿主技能目录>/mainline-run/` | 多小时/过夜开放执行、预检脚本 `scripts/check_goal.py`、宿主说明 `references/hosts.md` 与隔离复核 `references/peer-cli.md`。 |
+| [常驻约定](policy/global.md) | 宿主全局规则文件的标记区块 | 常驻生效：核心不变量、只读复查优先与四技能路由。 |
 
-> **安装前请先看一遍常驻约定。** 它是维护者自己的协作偏好，会作用于这个宿主上的所有项目，例如默认用中文回复。可以先改 [`policy/global.md`](policy/global.md) 再安装，也可以只装技能：`cp -R skills/mainline ~/.claude/skills/`。
+> **安装前请先看一遍常驻约定。** 它会作用于该宿主上的所有项目（包含默认中文回复）。可以先改 [`policy/global.md`](policy/global.md) 再安装，或仅复制技能目录。
 
 | 宿主 | 名称 | 技能目录 | 全局规则文件 |
 | --- | --- | --- | --- |
 | Claude Code | `claude` | `~/.claude/skills/` | `~/.claude/CLAUDE.md` |
 | Codex | `codex` | `~/.agents/skills/` | `~/.codex/AGENTS.md` |
 | Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
-| Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard`，再粘贴到 `Settings → Rules → User Rules` |
+| Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard`，粘贴到 `Settings → Rules → User Rules` |
 
-安装器只改自己的技能目录和标记之间的内容。复制安装时会把校验值保存到 `.mainline-sha256`，旧副本则与当前源码或本地对应版本的 Git 标签比对。发现个人修改或无法确认来源时，更新和卸载都会停止。如需用 `--force` 接管并覆盖，请先在目录外备份个人修改。
+安装器只操作 `mainline-discuss`、`mainline-run`、可确认未改动的旧版受管 `mainline` / `long-run` 目录，以及全局规则文件中标记区块（`<!-- MAINLINE_GLOBAL_START -->` ... `<!-- MAINLINE_GLOBAL_END -->`）内的内容。写入前统一预检并在失败时跨宿主回滚；复制安装通过 `.mainline-sha256` 校验目录完整性，使用 `--force` 覆盖前请先备份本地改动。
 
 <details>
 <summary>更新、软链接、检查与卸载</summary>
 
 ```sh
-git pull && ./install.sh refresh        # 更新已装好的宿主
-./install.sh --link all                 # 用软链接安装技能，跟随本仓库
-./install.sh doctor                     # 检查各宿主，当前目录有 docs/project/ 时也检查当前项目
+git pull && ./install.sh refresh        # 更新已装宿主并平滑清理受管旧版 mainline/long-run
+./install.sh --link all                 # 用软链接安装两个技能，跟随本仓库
+./install.sh doctor                     # 检查各宿主，当前目录有 docs/project/ 时一并检查
 ./install.sh doctor --project PATH      # 检查各宿主和指定项目
-./install.sh uninstall claude           # 移除技能和标记区块
+./install.sh uninstall claude           # 移除两个技能和标记区块
 ```
 
-`doctor` 从 `docs/project/` 下各入口页所在目录检查本地 Markdown 链接，全程只读。`MAINLINE.md` 和 `README.md` 有一份即可，两份都有就都检查。链接同目录的裁定记录时，目标路径写 `DECISIONS.md` 即可。主线页超过任一上限或不足两张表时会给出警告。
-
-**从改名前的旧版升级：** 技能名、区块标记和项目目录都改了名。先用旧检出目录运行 `./install.sh uninstall all`，再更新并安装。Cursor 的旧区块要在 User Rules 里手动删除。项目记录现在放在 `docs/project/`，原有的记录请移过去。
+`doctor` 全程只读，检查两个技能、全局策略区块、残留旧版目录，以及 `docs/project/MAINLINE.md` / `README.md` 中的本地链接。
 
 </details>
 
-## 配套推荐
+## 为什么由你定目标、模型管探索
 
-- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) 在讨论主线时用 `clear-eyed-reading` 从一手原文核清近邻机制与实验口径（内嵌紧凑事实、不刷长文），并对照主线文件复查项目。
-- [**Long Run Skill**](https://github.com/JinPLu/long-run-skill) 把定好的方向交给 Agent 过夜推进，从文件里取目的、放弃条件和已排除的想法。
-
-常见的一轮是 `clear-eyed-deep-review` → **`mainline`** → `long-run` → 再复查。每个都能单独使用。
-
-## 为什么由你来选
-
-Anthropic 的说法是，Claude 执行定义清楚的实验已能达到甚至超过熟练的人，但[选择目标的判断差距仍然很大](https://www.anthropic.com/institute/recursive-self-improvement)。在 [TASTE](https://alignment.anthropic.com/2026/taste/) 这个由 92 对 AI 安全研究提案组成的基准上，最好的模型与资深研究者的一致率是 60%，研究者自己约为 77%。所以，模型说“可以定了”只算弱证据，决定留给你。
+Anthropic 报告指出，前沿模型在界定清楚的实验上已接近或超过熟练人类，但[选择目标的判断差距依然显著](https://www.anthropic.com/institute/recursive-self-improvement)；同时[自动化科研实证](https://alignment.anthropic.com/2026/automated-w2s-researcher/)表明，只要评价标准与边界可靠，开放自主探索明显优于预先写死的固定流程。因此由人守住问题、洞见、贡献与硬边界，把边界内的方法探索交还给模型。
 
 ## 更多信息
 
-查看[更新日志](CHANGELOG_ZH.md)、[贡献指南](CONTRIBUTING.md)、[安全说明](SECURITY.md)与 [MIT 开源协议](LICENSE)。
+查看[更新日志](CHANGELOG_ZH.md)、[Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills)、[贡献指南](CONTRIBUTING.md)、[安全说明](SECURITY.md)与 [MIT 开源协议](LICENSE)。

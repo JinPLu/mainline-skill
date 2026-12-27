@@ -2,7 +2,18 @@
 
 [English](CHANGELOG.md) | **简体中文**
 
-**Mainline（`mainline`）** 版本更新说明：和你一起把项目方向定下来，并让之后的每个会话都接着它往下做的 Agent 技能。
+**Mainline Skill（`mainline-discuss` 与 `mainline-run`）** 版本更新说明：面向前沿模型的项目主线讨论与开放空间过夜长跑双技能套件。
+
+## [v1.0.0] — 2026-12-28
+
+面向前沿模型的正式版重构：将原 `mainline` 拆分为两个边界正交的技能，把原 `long-run` 并入 `mainline-run`，全面去除弱模型脚手架，并与 [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills)（`clear-eyed-reading` 与 `clear-eyed-review`）组成“双仓四技能”体系。
+
+- **不兼容升级与双技能拆分。** 原 `mainline` 拆分为 `mainline-discuss`（同步定方向、锚贡献与维护 `docs/project/MAINLINE.md`）与 `mainline-run`（吸收原 `long-run`，负责开放空间多小时与无人值守长跑，有无 `docs/project/MAINLINE.md` 均可直接使用）。现有用户可通过 `git pull && ./install.sh refresh` 完成升级（Cursor 用户同步执行 `./install.sh policy --clipboard` 更新 User Rules）。
+- **面向前沿模型去脚手架。** 依据 Anthropic、OpenAI 与 Google 官方指南，移除技能指令中的弱模型脚手架（`≤55 行 / ≤2,000 字` 措辞折腾、预设路线清单、固定转向次数、单轮讨论自动拉起子代理）。`mainline-run` 引入执行期不可变的任务契约 `TASK.md`、启动探索前即创建或续写并将阶段结果随原始产物落盘的增量 `MORNING_REPORT.md`（底部维护与代码/任务/磁盘对齐的 **Handoff** 接力块）、按剩余窗口异步非阻塞的隔离只读同行 CLI 复核（`references/peer-cli.md`）、精简宿主启动指南（`references/hosts.md`），以及离线启动预检脚本 `scripts/check_goal.py`（超 800 字符警告、≥4,000 字符报错）。
+- **薄全局底盘升级（`policy/global.md`，≤220 词）。** 新增**只读复查优先**约束（凡复查/就绪检查请求，即使夹带修复、提交或启动指令，本轮也严格保持只读，等用户下一轮确认后再动手，补上 Codex 默认省略技能描述带来的混合指令缺口）；收紧 `docs/project/MAINLINE.md` 写入权限（仅 `mainline-discuss` 维护项目记忆，证据只在实测条件内更新判断状态）；补全精简四技能路由。
+- **安装器升级路径（`scripts/mainline.py`）。** 支持跨 Claude Code、Codex、Antigravity 与 Cursor 递归安装 `mainline-discuss` 与 `mainline-run`、`.mainline-sha256` 整树校验与跨宿主预检回滚，并在安装或 `refresh` 时安全自动清理经校验未改动的旧版受管 `mainline` 与 `long-run` 目录（完整保留任何本地修改或未标记文件，绝不触碰 `clear-eyed-*`）。
+
+**验证范围。** `./scripts/validate.sh` 全部通过（43 项隔离测试，覆盖安装/更新/回滚/卸载、未改动旧版 `mainline`/`long-run` 安全清理、只读 `doctor` 与 `check_goal.py`，以及词数上限、frontmatter、相对链接和隐私 Hygiene 校验）。在线隔离的 Gemini Neon XHigh 实盘抽测与盲评 GPT-6.3 Astra 审计确认：探索前即建立中断可用的 `MORNING_REPORT.md`、执行全程 `TASK.md` 逐字节不变、`MAINLINE.md` 零长度折腾，且跨条件反证不误标本地未验判断为证伪。已知边界：在线实测为单厂商抽测，整夜真实时钟的 `/goal` 无人值守运行尚未在本版实测。
 
 ## [v0.8.2] — 2026-12-27
 
@@ -58,7 +69,7 @@
 
 ## [v0.3.0] — 2026-12-26
 
-加上判断表以后，一次检验失败不再被当成推翻整个项目，但日常使用里还有两处脱节：贡献栏仍是一行自由文本，项目常常跑了很久才发现承诺的公开基准根本跑不通；主会话派给另一个会话或小队的 1–4 小时阶段任务落在它和 [Long Run](https://github.com/JinPLu/long-run-skill) 之间，开跑前没说清做完你能拿到什么。同时，把每条原话都留在主线页里，几天后文件就会涨到两三屏。旧格式的主线文件照常能用，更新下半页时会顺手升到新结构。
+加上判断表以后，一次检验失败不再被当成推翻整个项目，但日常使用里还有两处脱节：贡献栏仍是一行自由文本，项目常常跑了很久才发现承诺的公开基准根本跑不通；主会话派给另一个会话或小队的 1–4 小时阶段任务落在它和 Long Run 之间，开跑前没说清做完你能拿到什么。同时，把每条原话都留在主线页里，几天后文件就会涨到两三屏。旧格式的主线文件照常能用，更新下半页时会顺手升到新结构。
 
 - **新增：按槽位摆清贡献。** 文件列出工作的各个部分（如数据、模型、训练、工作区与基准，或系统模块）：哪一两项是真正的新意、其余复用哪项成熟工作、谁拿它做什么，以及对应的公开指标在当前环境里跑通没有。
 - **新增：派单前先说你能拿到什么。** 文件里的“下一步”和常驻约定在多卡运行、付费调用或把阶段任务交给另一会话/小队前，都会先交代到手哪件实物或公开分数（含判负时的保底结论）、服务哪条判断与贡献、未经询问不许缩水的范围，以及预计花费；如果样本量分不开差别又不留下可复用资产，会直接建议不跑。
@@ -92,6 +103,13 @@
 
 **测试到什么程度。** 在一个虚构项目上，用 Claude Opus 5.6 每个版本各跑两次。上一稿两次都没留下否决记录，其中一次又把否掉的想法列为选项；这一版两次都记下了，下一个会话的候选也没变。长跑失败后，两个版本都正确地没有换方向。已知不足：文件往往超出一屏的目标长度；Codex、Antigravity、Cursor 和长期项目还没有测过。
 
+[v1.0.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v1.0.0
+[v0.8.2]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.2
+[v0.8.1]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.1
+[v0.8.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.0
+[v0.7.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.7.0
+[v0.6.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.6.0
+[v0.5.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.5.0
 [v0.4.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.4.0
 [v0.3.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.3.0
 [v0.2.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.2.0

@@ -21,12 +21,15 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_NAME = "mainline"
-SKILL_SOURCE = REPO_ROOT / "skills" / SKILL_NAME
+SKILL_NAMES = ("mainline-discuss", "mainline-run")
+LEGACY_MAINLINE_NAME = "mainline"
+LEGACY_LONG_RUN_NAME = "long-run"
+LEGACY_PRUNE_NAMES = (LEGACY_MAINLINE_NAME, LEGACY_LONG_RUN_NAME)
 POLICY_SOURCE = REPO_ROOT / "policy" / "global.md"
 VERSION_FILE = REPO_ROOT / "VERSION"
 SKILL_VERSION_MARKER = ".mainline-version"
 SKILL_CHECKSUM = ".mainline-sha256"
+LONG_RUN_MANIFEST = ".long-run-files.json"
 
 POLICY_START = "<!-- MAINLINE_GLOBAL_START -->"
 POLICY_END = "<!-- MAINLINE_GLOBAL_END -->"
@@ -54,6 +57,7 @@ EPHEMERAL_LINK_SEGMENTS = {
 MARKDOWN_LINK_RE = re.compile(
     r'(\[[^\]]*\])\(\s*(?:<([^>]+)>|((?:[^\s()]|\([^()\s]*\))+))(?:\s+"[^"\n]*")?\s*\)'
 )
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 USAGE_TEXT = """Usage:
   ./install.sh [--copy|--link] [--force] <host>...
@@ -69,17 +73,17 @@ Hosts:
   cursor             ~/.cursor/skills (activate policy via `policy --clipboard`)
 
 Commands:
-  <host>...          Install or update Mainline Skill on the named host(s)
-  all                Install or update Mainline Skill on all four hosts
+  <host>...          Install or update mainline-discuss & mainline-run on named host(s)
+  all                Install or update both Skills on all four hosts
   refresh            Update only hosts where Mainline Skill is already installed
-  uninstall          Remove the mainline Skill and the managed policy block
+  uninstall          Remove mainline-discuss, mainline-run, and the managed policy block
   policy             Print (or copy with --clipboard) the canonical policy block
   doctor             Read-only check of installed hosts (and current directory / --project PATH when docs/project/ exists)
 
 Options:
   --copy             Copy Skill files (default for new installs)
-  --link             Symlink the Skill directory to this checkout
-  --force            Replace an existing unmarked mainline Skill entry
+  --link             Symlink Skill directories to this checkout
+  --force            Replace existing unmarked mainline-discuss / mainline-run entries
 """
 
 
@@ -96,6 +100,10 @@ class HostSpec:
     name: str
     skill_root: Path
     policy_path: Path | None
+
+
+def skill_source(skill_name: str) -> Path:
+    return REPO_ROOT / "skills" / skill_name
 
 
 def host_specs() -> dict[str, HostSpec]:
@@ -181,6 +189,18 @@ def check_writable_dir(directory: Path, label: str) -> None:
         raise InstallError(f"{label} ancestor is not writable: {parent}")
 
 
+def check_removable_tree(dest: Path) -> None:
+    if dest.is_dir() and not dest.is_symlink():
+        for current, dirs, _files in os.walk(dest, followlinks=False):
+            here = Path(current)
+            if not os.access(here, os.W_OK | os.X_OK):
+                raise InstallError(f"cannot replace non-writable directory: {here}")
+            for d in dirs:
+                sub = here / d
+                if not sub.is_symlink() and not os.access(sub, os.W_OK | os.X_OK):
+                    raise InstallError(f"cannot replace non-writable directory: {sub}")
+
+
 # ---- Policy block parsing & editing ----------------------------------------
 
 
@@ -236,7 +256,7 @@ def inspect_policy_status(path: Path, expected_block: str) -> str:
     return "current" if actual == expected_block else "drift"
 
 
-# ---- Skill ownership & installation ----------------------------------------
+# ---- Skill ownership, tree hashing & legacy pruning ------------------------
 
 
 def frontmatter_skill_name(skill_md: Path) -> str | None:
@@ -255,10 +275,56 @@ def frontmatter_skill_name(skill_md: Path) -> str | None:
     return None
 
 
-def is_owned_skill_symlink(dest: Path) -> bool:
+def collect_skill_tree(
+    root: Path,
+    *,
+    ignore_names: set[str] | None = None,
+) -> tuple[dict[str, bytes], list[str]] | None:
+    """Walk a skill directory without following symlinks; reject symlinks or special files."""
+    files: dict[str, bytes] = {}
+    dirs_seen: list[str] = []
+    skipped = ignore_names or set()
+    for current, dirs, filenames in os.walk(root, followlinks=False):
+        here = Path(current)
+        kept_dirs: list[str] = []
+        for d in sorted(dirs):
+            if d == "__pycache__":
+                continue
+            sub = here / d
+            if sub.is_symlink():
+                return None
+            kept_dirs.append(d)
+            dirs_seen.append(sub.relative_to(root).as_posix())
+        dirs[:] = kept_dirs
+        for name in sorted(filenames):
+            if name == ".DS_Store" or name.endswith(".pyc"):
+                continue
+            path = here / name
+            rel = path.relative_to(root).as_posix()
+            if rel in skipped:
+                continue
+            if path.is_symlink() or not stat.S_ISREG(path.lstat().st_mode):
+                return None
+            files[rel] = path.read_bytes()
+    return files, dirs_seen
+
+
+def tree_sha256(files: dict[str, bytes], dirs_seen: list[str]) -> str:
+    digest = hashlib.sha256()
+    for d in sorted(dirs_seen):
+        digest.update(b"D\0" + d.encode("utf-8") + b"\0")
+    for rel in sorted(files):
+        data = files[rel]
+        digest.update(
+            b"F\0" + rel.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + data
+        )
+    return digest.hexdigest()
+
+
+def is_owned_skill_symlink(dest: Path, skill_name: str) -> bool:
     if not dest.is_symlink():
         return False
-    suffix = f"/skills/{SKILL_NAME}"
+    suffix = f"/skills/{skill_name}"
     try:
         raw = os.readlink(dest).rstrip("/")
     except OSError:
@@ -272,44 +338,38 @@ def is_owned_skill_symlink(dest: Path) -> bool:
     return resolved.endswith(suffix)
 
 
-def is_owned_skill_dir(dest: Path) -> bool:
+def is_owned_skill_dir(dest: Path, skill_name: str) -> bool:
     if dest.is_symlink():
-        return is_owned_skill_symlink(dest)
+        return is_owned_skill_symlink(dest, skill_name)
     if not dest.is_dir():
         return False
     marker = dest / SKILL_VERSION_MARKER
     skill_md = dest / "SKILL.md"
+    checksum = dest / SKILL_CHECKSUM
     if not marker.is_file() or marker.is_symlink():
         return False
     if not skill_md.is_file() or skill_md.is_symlink():
         return False
-    if frontmatter_skill_name(skill_md) != SKILL_NAME:
+    if checksum.exists() and (checksum.is_symlink() or not checksum.is_file()):
         return False
-    return all(
-        entry.name in {"SKILL.md", SKILL_VERSION_MARKER, SKILL_CHECKSUM}
-        and not entry.is_symlink() and entry.is_file()
-        for entry in dest.iterdir()
-    )
+    if frontmatter_skill_name(skill_md) != skill_name:
+        return False
+    return collect_skill_tree(dest, ignore_names={SKILL_VERSION_MARKER, SKILL_CHECKSUM}) is not None
 
 
-def pristine_copy(dest: Path) -> bool:
-    """Only replace or remove a copy whose original content can be established."""
-    data = (dest / "SKILL.md").read_bytes()
-    checksum = dest / SKILL_CHECKSUM
-    if checksum.exists():
-        return checksum.read_bytes().strip() == hashlib.sha256(data).hexdigest().encode()
-    if data == (SKILL_SOURCE / "SKILL.md").read_bytes():
-        return True
-    # Compare both files from the same local release. Tag names can differ from VERSION.
-    version = (dest / SKILL_VERSION_MARKER).read_text(encoding="utf-8", errors="replace").strip()
+def matches_git_release_skill(skill_name: str, version: str, data: bytes) -> bool:
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or not (REPO_ROOT / ".git").exists():
         return False
 
     def git(*args: str) -> bytes:
         return subprocess.check_output(
             ["git", "--no-replace-objects", *args],
-            cwd=REPO_ROOT, stderr=subprocess.DEVNULL,
-            env={**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_NO_LAZY_FETCH": "1"},
+            cwd=REPO_ROOT,
+            stderr=subprocess.DEVNULL,
+            env={
+                **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                "GIT_NO_LAZY_FETCH": "1",
+            },
         )
 
     try:
@@ -322,25 +382,143 @@ def pristine_copy(dest: Path) -> bool:
         ref = "refs/tags/" + tag.decode("ascii")
         try:
             if git("cat-file", "blob", f"{ref}:VERSION").strip() == version.encode():
-                if git("cat-file", "blob", f"{ref}:skills/mainline/SKILL.md") == data:
+                if git("cat-file", "blob", f"{ref}:skills/{skill_name}/SKILL.md") == data:
                     return True
         except (OSError, subprocess.CalledProcessError):
             continue
     return False
 
 
-def check_managed_skill(dest: Path) -> None:
-    if not is_owned_skill_dir(dest):
+def pristine_copy(dest: Path, skill_name: str) -> bool:
+    """Only replace or remove a copy whose original content can be established."""
+    tree = collect_skill_tree(dest, ignore_names={SKILL_VERSION_MARKER, SKILL_CHECKSUM})
+    if tree is None:
+        return False
+    files, dirs_seen = tree
+    if "SKILL.md" not in files:
+        return False
+    checksum = dest / SKILL_CHECKSUM
+    if checksum.exists():
+        stored = checksum.read_bytes().strip()
+        if stored == tree_sha256(files, dirs_seen).encode("ascii"):
+            return True
+        if list(files) == ["SKILL.md"] and not dirs_seen:
+            return stored == hashlib.sha256(files["SKILL.md"]).hexdigest().encode("ascii")
+        return False
+    src = skill_source(skill_name)
+    if src.is_dir():
+        src_tree = collect_skill_tree(src)
+        if src_tree is not None and (files, dirs_seen) == src_tree:
+            return True
+    if list(files) == ["SKILL.md"] and not dirs_seen:
+        version = (dest / SKILL_VERSION_MARKER).read_text(encoding="utf-8", errors="replace").strip()
+        return matches_git_release_skill(skill_name, version, files["SKILL.md"])
+    return False
+
+
+def is_prunable_legacy_mainline(dest: Path) -> bool:
+    """True only when dest is clearly a pristine managed legacy `mainline` installation."""
+    if dest.is_symlink():
+        return is_owned_skill_symlink(dest, LEGACY_MAINLINE_NAME)
+    if not dest.is_dir():
+        return False
+    marker = dest / SKILL_VERSION_MARKER
+    skill_md = dest / "SKILL.md"
+    checksum = dest / SKILL_CHECKSUM
+    if not marker.is_file() or marker.is_symlink():
+        return False
+    if not skill_md.is_file() or skill_md.is_symlink():
+        return False
+    if frontmatter_skill_name(skill_md) != LEGACY_MAINLINE_NAME:
+        return False
+    allowed = {"SKILL.md", SKILL_VERSION_MARKER, SKILL_CHECKSUM, ".DS_Store"}
+    for entry in dest.iterdir():
+        if entry.name not in allowed or entry.is_symlink() or not entry.is_file():
+            return False
+    data = skill_md.read_bytes()
+    if checksum.exists():
+        stored = checksum.read_bytes().strip()
+        raw_digest = hashlib.sha256(data).hexdigest().encode("ascii")
+        tree_digest = tree_sha256({"SKILL.md": data}, []).encode("ascii")
+        return stored in (raw_digest, tree_digest)
+    version = marker.read_text(encoding="utf-8", errors="replace").strip()
+    return matches_git_release_skill(LEGACY_MAINLINE_NAME, version, data)
+
+
+def valid_manifest_relpath(name: object) -> bool:
+    if not isinstance(name, str) or not name or name == LONG_RUN_MANIFEST or "\\" in name:
+        return False
+    path = Path(name)
+    return (
+        not path.is_absolute()
+        and bool(path.parts)
+        and all(part not in ("", ".", "..") for part in path.parts)
+    )
+
+
+def is_prunable_legacy_long_run(dest: Path) -> bool:
+    """True only when dest is clearly a pristine managed legacy `long-run` installation."""
+    if dest.is_symlink():
+        return is_owned_skill_symlink(dest, LEGACY_LONG_RUN_NAME)
+    if not dest.is_dir():
+        return False
+    skill_md = dest / "SKILL.md"
+    manifest = dest / LONG_RUN_MANIFEST
+    if not skill_md.is_file() or skill_md.is_symlink():
+        return False
+    if frontmatter_skill_name(skill_md) != LEGACY_LONG_RUN_NAME:
+        return False
+    if not manifest.is_file() or manifest.is_symlink():
+        return False
+    try:
+        prior = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if not isinstance(prior, dict) or "SKILL.md" not in prior:
+        return False
+    if any(
+        not valid_manifest_relpath(k) or not isinstance(v, str) or not SHA256_RE.fullmatch(v)
+        for k, v in prior.items()
+    ):
+        return False
+    tree = collect_skill_tree(dest, ignore_names={LONG_RUN_MANIFEST})
+    if tree is None:
+        return False
+    files, dirs_seen = tree
+    expected_dirs = {
+        parent.as_posix()
+        for rel in prior
+        for parent in Path(rel).parents
+        if parent.as_posix() != "."
+    }
+    if set(files) != set(prior) or not set(dirs_seen).issubset(expected_dirs):
+        return False
+    return all(hashlib.sha256(data).hexdigest() == prior[rel] for rel, data in files.items())
+
+
+def is_prunable_legacy(dest: Path, legacy_name: str) -> bool:
+    if legacy_name == LEGACY_MAINLINE_NAME:
+        return is_prunable_legacy_mainline(dest)
+    if legacy_name == LEGACY_LONG_RUN_NAME:
+        return is_prunable_legacy_long_run(dest)
+    return False
+
+
+def check_managed_skill(dest: Path, skill_name: str) -> None:
+    if not is_owned_skill_dir(dest, skill_name):
         raise InstallError(f"unrecognized skill entry at {dest}")
-    if not dest.is_symlink() and not pristine_copy(dest):
-        raise InstallError(f"preserving local changes or unverified copy at {dest}. Back it up before replacing it.")
+    if not dest.is_symlink() and not pristine_copy(dest, skill_name):
+        raise InstallError(
+            f"preserving local changes or unverified copy at {dest}. Back it up before replacing it."
+        )
 
 
 def preflight_paths(hosts: list[HostSpec]) -> None:
     """No two entries may alias or contain each other, even across hosts."""
-    paths = [SKILL_SOURCE]
+    paths = [skill_source(name) for name in SKILL_NAMES]
     for spec in hosts:
-        paths.append(spec.skill_root / SKILL_NAME)
+        for name in SKILL_NAMES:
+            paths.append(spec.skill_root / name)
         if spec.policy_path is not None:
             paths.append(spec.policy_path)
 
@@ -361,40 +539,40 @@ def preflight_paths(hosts: list[HostSpec]) -> None:
             raise InstallError(f"installation overlaps the source or another target: {path}")
 
 
-def preflight_skill_dest(dest: Path, force: bool) -> None:
+def preflight_skill_dest(dest: Path, skill_name: str, force: bool) -> None:
     check_writable_dir(dest.parent, f"skill root {dest.parent}")
     if not dest.exists() and not dest.is_symlink():
         return
     if force:
-        if dest.is_dir() and not dest.is_symlink():
-            for current, dirs, _files in os.walk(dest, followlinks=False):
-                here = Path(current)
-                if not os.access(here, os.W_OK | os.X_OK):
-                    raise InstallError(f"cannot replace non-writable directory: {here}")
-                for d in dirs:
-                    sub = here / d
-                    if not sub.is_symlink() and not os.access(sub, os.W_OK | os.X_OK):
-                        raise InstallError(f"cannot replace non-writable directory: {sub}")
+        check_removable_tree(dest)
         return
-    check_managed_skill(dest)
-    if dest.is_dir() and not dest.is_symlink() and not os.access(dest, os.W_OK | os.X_OK):
-        raise InstallError(f"installed skill directory is not writable: {dest}")
+    check_managed_skill(dest, skill_name)
+    check_removable_tree(dest)
 
 
-def stage_skill(dest: Path, mode: str, version: str) -> None:
+def stage_skill(dest: Path, skill_name: str, mode: str, version: str) -> None:
+    src = skill_source(skill_name)
     if mode == "link":
-        dest.symlink_to(SKILL_SOURCE)
+        dest.symlink_to(src)
     else:
-        shutil.copytree(SKILL_SOURCE, dest)
+        shutil.copytree(
+            src,
+            dest,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
+        )
         (dest / SKILL_VERSION_MARKER).write_text(version + "\n", encoding="utf-8")
-        digest = hashlib.sha256((dest / "SKILL.md").read_bytes()).hexdigest()
+        tree = collect_skill_tree(dest, ignore_names={SKILL_VERSION_MARKER, SKILL_CHECKSUM})
+        if tree is None:
+            raise InstallError(f"failed to hash staged skill at {dest}")
+        digest = tree_sha256(*tree)
         (dest / SKILL_CHECKSUM).write_text(digest + "\n", encoding="ascii")
 
 
 def host_is_installed(spec: HostSpec) -> bool:
-    dest = spec.skill_root / SKILL_NAME
-    if dest.exists() or dest.is_symlink():
-        return True
+    for name in (*SKILL_NAMES, LEGACY_MAINLINE_NAME):
+        dest = spec.skill_root / name
+        if dest.exists() or dest.is_symlink():
+            return True
     if spec.policy_path is not None and spec.policy_path.is_file() and not spec.policy_path.is_symlink():
         try:
             text = spec.policy_path.read_text(encoding="utf-8")
@@ -402,6 +580,18 @@ def host_is_installed(spec: HostSpec) -> bool:
             return False
         return POLICY_START in text or POLICY_END in text
     return False
+
+
+def infer_host_install_mode(spec: HostSpec, dest: Path) -> str:
+    if dest.is_symlink():
+        return "link"
+    if dest.exists():
+        return "copy"
+    for name in (*SKILL_NAMES, LEGACY_MAINLINE_NAME):
+        probe = spec.skill_root / name
+        if probe.is_symlink():
+            return "link"
+    return "copy"
 
 
 def policy_temp(path: Path) -> Path:
@@ -424,7 +614,9 @@ def plan_policy(spec: HostSpec, block: str) -> tuple[bytes | None, bytes] | None
     return before, after
 
 
-def replace_policy(path: Path, before: bytes | None, after: bytes, backup: Path, undo: ExitStack) -> None:
+def replace_policy(
+    path: Path, before: bytes | None, after: bytes, backup: Path, undo: ExitStack
+) -> None:
     if path.is_symlink() or (path.read_bytes() if path.exists() else None) != before:
         raise InstallError(f"policy changed since preflight: {path}")
     if before is not None:
@@ -451,23 +643,50 @@ def replace_policy(path: Path, before: bytes | None, after: bytes, backup: Path,
         raise InstallError(f"policy verification failed at {path}")
 
 
-def change_hosts(hosts: list[HostSpec], *, uninstall: bool = False, mode: str | None = None,
-                 force: bool = False) -> None:
+def change_hosts(
+    hosts: list[HostSpec],
+    *,
+    uninstall: bool = False,
+    mode: str | None = None,
+    force: bool = False,
+) -> None:
     """Preflight every target, then retain originals until the entire request succeeds."""
     block = "" if uninstall else canonical_policy_block()
     version = "" if uninstall else repo_version()
-    if not uninstall and not (SKILL_SOURCE / "SKILL.md").is_file():
-        raise InstallError(f"missing skill source: {SKILL_SOURCE}")
+    if not uninstall:
+        for name in SKILL_NAMES:
+            src = skill_source(name)
+            if not (src / "SKILL.md").is_file():
+                raise InstallError(f"missing skill source: {src}")
     preflight_paths(hosts)
+
     plans = []
     for spec in hosts:
-        dest = spec.skill_root / SKILL_NAME
-        if not uninstall or dest.exists() or dest.is_symlink():
-            preflight_skill_dest(dest, force)
-        install_mode = mode or ("link" if dest.is_symlink() else "copy")
-        plans.append((spec, dest, install_mode, plan_policy(spec, block)))
+        skill_plans: list[tuple[str, Path, str]] = []
+        for name in SKILL_NAMES:
+            dest = spec.skill_root / name
+            if not uninstall or dest.exists() or dest.is_symlink():
+                preflight_skill_dest(dest, name, force)
+            install_mode = mode or infer_host_install_mode(spec, dest)
+            skill_plans.append((name, dest, install_mode))
 
-    messages = []
+        legacy_prune: list[tuple[str, Path]] = []
+        legacy_keep: list[tuple[str, Path]] = []
+        legacy_candidates = (LEGACY_MAINLINE_NAME,) if uninstall else LEGACY_PRUNE_NAMES
+        for legacy_name in legacy_candidates:
+            legacy = spec.skill_root / legacy_name
+            if not legacy.exists() and not legacy.is_symlink():
+                continue
+            if is_prunable_legacy(legacy, legacy_name):
+                check_writable_dir(legacy.parent, f"skill root {legacy.parent}")
+                check_removable_tree(legacy)
+                legacy_prune.append((legacy_name, legacy))
+            else:
+                legacy_keep.append((legacy_name, legacy))
+
+        plans.append((spec, skill_plans, legacy_prune, legacy_keep, plan_policy(spec, block)))
+
+    messages: list[str] = []
     parents, scratch, undo = ExitStack(), ExitStack(), ExitStack()
 
     def workdir(parent: Path) -> Path:
@@ -480,29 +699,49 @@ def change_hosts(hosts: list[HostSpec], *, uninstall: bool = False, mode: str | 
         return area
 
     try:
-        for spec, dest, install_mode, policy in plans:
-            exists = dest.exists() or dest.is_symlink()
-            if exists or not uninstall:
-                area = workdir(dest.parent)
-                staged, old = area / "new", area / "old"
-                if not uninstall:
-                    stage_skill(staged, install_mode, version)
-                if exists:
-                    dest.rename(old)
-                    undo.callback(old.rename, dest)
-                if not uninstall:
-                    staged.rename(dest)
-                    undo.callback(dest.rename, staged)
-                    messages.append(f"{spec.name}: installed Skill at {dest} ({install_mode})")
-                else:
-                    messages.append(f"{spec.name}: removed Skill at {dest}")
+        for spec, skill_plans, legacy_prune, legacy_keep, policy in plans:
+            any_skill_changed = False
+            for name, dest, install_mode in skill_plans:
+                exists = dest.exists() or dest.is_symlink()
+                if exists or not uninstall:
+                    any_skill_changed = True
+                    area = workdir(dest.parent)
+                    staged, old = area / "new", area / "old"
+                    if not uninstall:
+                        stage_skill(staged, name, install_mode, version)
+                    if exists:
+                        dest.rename(old)
+                        undo.callback(old.rename, dest)
+                    if not uninstall:
+                        staged.rename(dest)
+                        undo.callback(dest.rename, staged)
+                        messages.append(f"{spec.name}: installed {name} at {dest} ({install_mode})")
+                    else:
+                        messages.append(f"{spec.name}: removed {name} at {dest}")
+
+            for legacy_name, legacy in legacy_prune:
+                any_skill_changed = True
+                area = workdir(legacy.parent)
+                old = area / f"legacy-{legacy_name}"
+                legacy.rename(old)
+                undo.callback(old.rename, legacy)
+                verb = "removed" if uninstall else "pruned"
+                messages.append(f"{spec.name}: {verb} legacy {legacy_name} at {legacy}")
+
+            for legacy_name, legacy in legacy_keep:
+                messages.append(
+                    f"{spec.name}: kept non-managed or modified legacy {legacy_name} at {legacy}"
+                )
+
             path = spec.policy_path
             if policy is not None and path is not None:
                 replace_policy(path, *policy, workdir(path.parent) / "old", undo)
                 messages.append(f"{spec.name}: updated global policy in {path}")
             elif path is None and not uninstall:
-                messages.append("cursor: update Cursor User Rules manually via `./install.sh policy --clipboard`")
-            elif not exists and uninstall:
+                messages.append(
+                    "cursor: update Cursor User Rules manually via `./install.sh policy --clipboard`"
+                )
+            elif not any_skill_changed and uninstall:
                 messages.append(f"{spec.name}: nothing installed")
     except BaseException:
         # If restoring an original fails, leave its private backup for recovery.
@@ -517,7 +756,10 @@ def change_hosts(hosts: list[HostSpec], *, uninstall: bool = False, mode: str | 
     try:
         scratch.close()
     except OSError as exc:
-        print(f"Warning: changes applied, could not clean up temporary files: {exc}", file=sys.stderr)
+        print(
+            f"Warning: changes applied, could not clean up temporary files: {exc}",
+            file=sys.stderr,
+        )
     for message in messages:
         print(message)
 
@@ -567,39 +809,42 @@ def sort_findings(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda x: (SEVERITY_ORDER[x["severity"]], x["check"], x["message"]))
 
 
-def check_installed_skill(dest: Path, version: str, host: str) -> dict:
+def check_installed_skill(dest: Path, skill_name: str, version: str, host: str) -> dict:
     if not dest.exists() and not dest.is_symlink():
         return finding(
             "error",
             "skill-missing",
-            f"{host}: policy block is present but Skill is missing at {dest}",
+            f"{host}: {skill_name} is missing at {dest}",
             host=host,
+            skill=skill_name,
             path=str(dest),
         )
-    if not is_owned_skill_dir(dest):
+    if not is_owned_skill_dir(dest, skill_name):
         return finding(
             "error",
             "skill-unrecognized",
             f"{host}: {dest} was not installed by Mainline Skill",
             host=host,
+            skill=skill_name,
             path=str(dest),
         )
-    expected_files = {
-        p.relative_to(SKILL_SOURCE): p.read_bytes()
-        for p in SKILL_SOURCE.rglob("*")
-        if p.is_file()
-    }
-    actual_files = {
-        p.relative_to(dest): p.read_bytes()
-        for p in dest.rglob("*")
-        if p.is_file() and p.name not in {SKILL_VERSION_MARKER, SKILL_CHECKSUM}
-    }
-    if expected_files != actual_files or (not dest.is_symlink() and not pristine_copy(dest)):
+    expected_tree = collect_skill_tree(skill_source(skill_name))
+    actual_tree = collect_skill_tree(
+        dest.resolve() if dest.is_symlink() else dest,
+        ignore_names={SKILL_VERSION_MARKER, SKILL_CHECKSUM},
+    )
+    if (
+        expected_tree is None
+        or actual_tree is None
+        or expected_tree != actual_tree
+        or (not dest.is_symlink() and not pristine_copy(dest, skill_name))
+    ):
         return finding(
             "error",
             "skill-drift",
-            f"{host}: installed Skill at {dest} differs from checkout",
+            f"{host}: installed {skill_name} at {dest} differs from checkout",
             host=host,
+            skill=skill_name,
             path=str(dest),
         )
     if not dest.is_symlink():
@@ -608,16 +853,18 @@ def check_installed_skill(dest: Path, version: str, host: str) -> dict:
             return finding(
                 "error",
                 "version-drift",
-                f"{host}: Skill at {dest} is {installed_ver or 'unknown'}, checkout is {version}",
+                f"{host}: {skill_name} at {dest} is {installed_ver or 'unknown'}, checkout is {version}",
                 host=host,
+                skill=skill_name,
                 path=str(dest),
             )
     mode = "link" if dest.is_symlink() else "copy"
     return finding(
         "info",
         "skill-ok",
-        f"{host}: Skill current ({version}, {mode})",
+        f"{host}: {skill_name} current ({version}, {mode})",
         host=host,
+        skill=skill_name,
         path=str(dest),
     )
 
@@ -626,16 +873,19 @@ def check_global_hosts(version: str, expected_block: str) -> list[dict]:
     results: list[dict] = []
     for name in HOST_ORDER:
         spec = host_specs()[name]
-        dest = spec.skill_root / SKILL_NAME
-        skill_exists = dest.exists() or dest.is_symlink()
+        skill_dests = [(skill_name, spec.skill_root / skill_name) for skill_name in SKILL_NAMES]
+        any_skill = any(d.exists() or d.is_symlink() for _, d in skill_dests)
+        legacy_mainline = spec.skill_root / LEGACY_MAINLINE_NAME
+        has_legacy_mainline = legacy_mainline.exists() or legacy_mainline.is_symlink()
 
         if spec.policy_path is None:
-            if not skill_exists:
+            if not any_skill and not has_legacy_mainline:
                 results.append(
                     finding("info", "host-disabled", f"{name}: not installed", host=name)
                 )
             else:
-                results.append(check_installed_skill(dest, version, name))
+                for skill_name, dest in skill_dests:
+                    results.append(check_installed_skill(dest, skill_name, version, name))
                 results.append(
                     finding(
                         "info",
@@ -644,16 +894,29 @@ def check_global_hosts(version: str, expected_block: str) -> list[dict]:
                         host="cursor",
                     )
                 )
+                for legacy_name in LEGACY_PRUNE_NAMES:
+                    legacy = spec.skill_root / legacy_name
+                    if legacy.exists() or legacy.is_symlink():
+                        results.append(
+                            finding(
+                                "warn",
+                                "legacy-skill-present",
+                                f"{name}: legacy {legacy_name} still present at {legacy}; migrate with ./install.sh refresh or remove manually if customized",
+                                host=name,
+                                path=str(legacy),
+                            )
+                        )
             continue
 
         p_status = inspect_policy_status(spec.policy_path, expected_block)
-        if not skill_exists and p_status == "missing":
+        if not any_skill and not has_legacy_mainline and p_status == "missing":
             results.append(
                 finding("info", "host-disabled", f"{name}: not installed", host=name)
             )
             continue
 
-        results.append(check_installed_skill(dest, version, name))
+        for skill_name, dest in skill_dests:
+            results.append(check_installed_skill(dest, skill_name, version, name))
         if p_status == "current":
             results.append(
                 finding(
@@ -694,6 +957,18 @@ def check_global_hosts(version: str, expected_block: str) -> list[dict]:
                     path=str(spec.policy_path),
                 )
             )
+        for legacy_name in LEGACY_PRUNE_NAMES:
+            legacy = spec.skill_root / legacy_name
+            if legacy.exists() or legacy.is_symlink():
+                results.append(
+                    finding(
+                        "warn",
+                        "legacy-skill-present",
+                        f"{name}: legacy {legacy_name} still present at {legacy}; migrate with ./install.sh refresh or remove manually if customized",
+                        host=name,
+                        path=str(legacy),
+                    )
+                )
     return sort_findings(results)
 
 
@@ -708,7 +983,7 @@ def markdown_lines(text: str) -> list[str]:
             token = mark.group(1)
             if fence is None:
                 fence = token
-            elif token.startswith(fence) and not line[mark.end():].strip():
+            elif token.startswith(fence) and not line[mark.end() :].strip():
                 fence = None
             continue
         if not fence:

@@ -6,34 +6,64 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor-2563EB)](#quick-start)
 
-**Work out what your project really wants to give, write it down, and keep every AI session building on it.**
+**Work out what your project really wants to give, write it down, and hand off open-space multi-hour or overnight runs cleanly without weak-model scaffolding.**
 
-When several agents and many sessions work on one project, its direction drifts. Each new session proposes a different thesis, an idea you rejected comes back under another name, and one failed experiment is taken as a reason to start over. **Mainline (`mainline`)** is an agent skill that settles the direction with you and keeps it in one short file, `docs/project/MAINLINE.md`, which agents consult when weighing a direction.
+This repository ships the two-skill Progress layer plus a thin standing global policy across Claude Code, Codex, Antigravity, and Cursor:
+
+- **`mainline-discuss`** — synchronous direction, contribution, and trade-off discussions in sharp colleague style that settle what matters in one readable screen (`docs/project/MAINLINE.md`).
+- **`mainline-run`** — open-space multi-hour and unattended execution (absorbing `long-run`), compatible with or without `docs/project/MAINLINE.md`: concise read-only pre-run alignment, an immutable run-specific `TASK.md` contract, start-of-execution incremental `MORNING_REPORT.md` delivery with a reconciled bottom **Handoff** block, asynchronous non-blocking peer CLI review, and offline launch preflight (`scripts/check_goal.py`).
+
+## Architecture: 2 Repos × 4 Skills
+
+Together with [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills), this suite forms two repositories, four orthogonal skills, and one thin standing policy floor:
+
+```text
++-------------------------------------------------------------------------------+
+|  Standing Global Policy (policy/global.md, <=220 words)                       |
+|  Read-only review precedence | Primary-text paper checks | 4-skill router     |
++-------------------------------------------------------------------------------+
+                                        |
+                   +--------------------+--------------------+
+                   v                                         v
++-------------------------------------+   +-------------------------------------+
+|  Progress Layer (this repo)         |   |  Verification Layer                 |
+|  mainline-skill                     |   |  clear-eyed-skills                  |
+|                                     |   |                                     |
+|  - mainline-discuss                 |   |  - clear-eyed-reading               |
+|    Settle direction & trade-offs    |   |    2-min quick read, deep read &    |
+|    (sole writer of MAINLINE.md)     |   |    primary-text paper audit         |
+|                                     |   |                                     |
+|  - mainline-run                     |   |  - clear-eyed-review                |
+|    Open-space multi-hour/overnight  |   |    Strictly read-only PR, plan,     |
+|    runs (with or without MAINLINE)  |   |    budget & project audit           |
++------------------+------------------+   +------------------+------------------+
+                   | read/write (discuss only)               | read-only
+                   +--------------------+--------------------+
+                                        v
+                docs/project/MAINLINE.md  (shared project memory)
+```
+
+- Only `mainline-discuss` writes `docs/project/MAINLINE.md`; `mainline-run`, `clear-eyed-reading`, and `clear-eyed-review` treat it as read-only context (and `mainline-run` works cleanly even when a project has no `MAINLINE.md`).
 
 ## What It Does
 
-- **You choose, the agent tests.** The problem, the insight and the contributions change only on your word. The agent tests the claims they rest on, within the spending you approved, and proposes a better insight when the evidence calls for one.
-- **Your rejections are kept.** From the first conversation, your criteria and objections are recorded in your own words, and later ideas are checked against them.
-- **You get real options.** While the direction is open, you see two or three candidates side by side: the insight in one sentence, what the field gets, what is new beside the closest work, and what would end the idea.
-- **Answers start from the mainline.** Ask where things stand and you get what the project wants to give, where each contribution stands, which claims hold, failed or are untested, and what that changes, before any experiment detail.
-- **Stage handoffs say what you get.** Before spending compute or handing a stage to another session or team, the agent states what asset or public score lands, which claim and contribution it serves, what scope is locked, and what it costs — or recommends not running if the setup cannot tell the options apart.
-- **A failed claim leads to a better idea, not a smaller one.** The agent goes back to real use, the open questions in the field and your own results, and proposes a replacement worth at least as much, instead of trimming the wording or tuning on.
-- **You can compare new interpretations.** Untested ideas and your responses stay visible alongside any new reading that explains more of the same evidence.
-- **Check the evidence before investing.** Research and hybrid projects use public baselines. Systems projects start from the real workload. The file shows what is new, what you reuse and when an existing tool suffices.
-- **Get an independent read on major decisions.** A reviewer checks the original evidence. The main session resolves disagreements and flags missing checks.
+- **Frontier-model design without weak-model scaffolding.** Grounded in Anthropic, OpenAI, and Google guidance: drops preset multi-step route lists, fixed pivot counts, forced form-filling, rigid `MAINLINE.md` line/char thrashing, and automatic single-turn subagents so strong models spend tokens on real evidence instead of ceremony.
+- **You choose, the agent tests (`mainline-discuss`).** Problem, insight, contributions, approved next steps, and verbatim rejections change only on your word, while evidence updates claim assessments strictly within tested conditions. Anchors on the real bottleneck, tests the strongest simple/zero-training ceiling first, checks closest prior work in primary text via `clear-eyed-reading`, and writes like a sharp colleague.
+- **Open-space execution without silent shrinkage (`mainline-run`).** Locks only the goal, unshrunk full-denominator standard, hard boundaries, and unconditional cutoff in an **immutable `TASK.md`**, leaving methods, experiment order, and evidence-driven pivots open. Creates or resumes `MORNING_REPORT.md` before exploratory work and publishes provisional results alongside raw outputs, keeping a reconciled bottom **Handoff** block so interruption is always deliverable. Includes offline preflight (`scripts/check_goal.py`, warning above 800 chars and failing at ≥4,000 chars) and host launch notes (`references/hosts.md`).
+- **Strictly non-blocking peer checks.** Single-turn discussions never auto-spawn subagents. During long runs, isolated read-only peer CLI review (`references/peer-cli.md`) runs asynchronously only when available, authorized, and bounded by the remaining window; if unavailable, headless, or slow, the run skips it immediately, verifies raw files itself, and discloses the gap without blocking delivery.
+- **Read-only review precedence in global policy.** Even on hosts whose initial skill catalog omits descriptions (such as Codex), the thin standing block keeps mixed "review and fix/commit/launch" prompts strictly read-only until you confirm in the next turn.
 
-## What the File Looks Like
+## What `docs/project/MAINLINE.md` Looks Like
 
-Both open and chosen directions use the same two tables within 55 lines and 2,000 visible non-whitespace characters. Here is a shortened example from a made-up project.
+Both open and chosen directions fit on one screen using two tables, moving long history to sibling `DECISIONS.md` (`doctor` softly warns if the file grows past one screen):
 
 > **Mainline**<br>
 > **Status**: chosen 2026-12-22: "Go with this. Maintainers don't need more comments, they need to know which one should stop the merge." · **Mode**: research
 >
-> ***What we want to give the field (changes only on the user's word)***<br>
 > **Problem**: Reviews produce many comments, and maintainers cannot tell which one should block a merge.<br>
 > **Insight**: Many bad changes were not missed. Someone raised the right doubt, and nobody treated it as a reason to stop.
 >
-> | Contribution slot | New or reused | Who uses it and for what | Public measure |
+> | Slot | New or reused | Who uses it and for what | Public check (runnable?) |
 > | --- | --- | --- | --- |
 > | Benchmark | **New** samples linking concerns to revert causes | Maintainers evaluating alerts | Recall at fixed alert rate (unchecked) |
 > | Harness | Reuse the public PR parser | Researchers replaying reviews | Revert rates across 40 repos (verified) |
@@ -41,25 +71,24 @@ Both open and chosen directions use the same two tables within 55 lines and 2,00
 > | Training strategy | Reuse off-the-shelf models | Researchers running a baseline | No training required |
 > | Model / interface design | Reuse native scoring | Maintainers comparing rankings | Interface replay (unchecked) |
 >
+> **Closest work**: Public PR review benchmarks score comment helpfulness, not merge-blocking revert recall (checked in primary text).<br>
 > **What counts here**: "I care about what really hurts maintainers, not about a clean number."
 >
-> ***What it rests on (moves with the evidence)***
->
-> | Claim, the most important first | Now | Strongest evidence | If it falls |
+> | Claim (most decisive first) | Status | Evidence & conditions | If it falls |
 > | --- | --- | --- | --- |
 > | The doubts raised in review point at the cause of the later revert | untested | none yet | the insight ends |
-> | Doubted changes get reverted more often | holds | twice as often in 40 repositories | doubts are only noise |
+> | Doubted changes get reverted more often | holds | twice as often across 40 public repos | doubts are only noise |
 > | Size and repository do not explain it | untested | none yet | study large changes instead |
 >
-> **Next** — **What you get**: 100 labeled reverts answering whether doubts match revert causes (usable either way as the benchmark seed) · **Claim and line**: claim 1, ≥50% match to proceed · **Locked scope**: logic and safety doubts included, not naming only · **Cost**: two people, half a day, no GPU.
+> **Next** — **Get**: 100 labeled reverts answering whether doubts match revert causes · **Claim/line**: claim 1, ≥50% match to proceed · **Locked**: logic and safety doubts included · **Cost**: two people, half a day, no GPU.
 >
-> **Ruled out**: naming comments only: "Can code review really shrink to naming?"
+> **Ruled out**: naming comments only ("Can code review really shrink to naming?").
 
 ## Quick Start
 
-Use `$mainline` in Codex or `/mainline` in Claude Code and Antigravity for explicit selection. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) includes only names and paths in the initial list by default.
+Use `$mainline-discuss` / `$mainline-run` in Codex or `/mainline-discuss` / `/mainline-run` in Claude Code and Antigravity for explicit selection. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) omits skill descriptions from the initial catalog by default.
 
-You need `bash` and `python3`, with no other dependencies.
+Requires `bash` and `python3` only.
 
 ```sh
 git clone https://github.com/JinPLu/mainline-skill.git
@@ -67,27 +96,37 @@ cd mainline-skill
 ./install.sh claude codex    # or: agy, cursor, all
 ```
 
-Then talk about direction in your own words, or start a message with `/mainline` (`$mainline` in Codex):
+Example prompts:
 
 ```text
-# Direction still open
-/mainline Read our notes and results, tell me what we are really betting on, and give me candidates to choose from
+# Direction discussion
+/mainline-discuss Read our notes and results, tell me what bottleneck matters most, and compare the live candidates
 
-# Many scattered discussions
-/mainline Pick up the earlier rounds, organize them by contribution, and record what I rejected and why
-
-# After an overnight run
-/mainline Last night's training showed no gain. Does that change the direction or only the test?
+# Overnight open-space run (works with or without docs/project/MAINLINE.md)
+/mainline-run Align on an overnight run until 07:00, lock the full-denominator check, and draft TASK.md
 ```
+
+### Upgrading from `mainline` / `long-run`
+
+The former single `mainline` skill is now split into `mainline-discuss` and `mainline-run`, and `long-run` is absorbed into `mainline-run`.
+
+```sh
+git pull && ./install.sh refresh
+```
+
+- On install or `refresh`, verified pristine legacy `mainline` and `long-run` directories (matching `.mainline-sha256`, a local release tag, `.long-run-files.json`, or a managed symlink) are pruned automatically.
+- Modified or unmarked legacy directories are left untouched (and reported as warnings by `./install.sh doctor`), and sibling `clear-eyed-*` skills are never touched.
+- In Cursor, also run `./install.sh policy --clipboard` and replace the marked block in `Settings → Rules → User Rules`.
 
 ### What Gets Installed
 
 | Part | Where it goes | What it does |
 | --- | --- | --- |
-| [The skill](skills/mainline/SKILL.md) | The host's skill folder | Loads when a project's direction is being found, questioned, settled, or changed. |
-| [Working agreements](policy/global.md) | A marked block in the host's global instruction file | Always on. Asks agents to read the mainline file before proposing a direction, and sets general working preferences. |
+| [`mainline-discuss`](skills/mainline-discuss/SKILL.md) | `<host-skills>/mainline-discuss/` | Synchronous direction, contribution, and `MAINLINE.md` stewardship. |
+| [`mainline-run`](skills/mainline-run/SKILL.md) | `<host-skills>/mainline-run/` | Multi-hour/unattended runs, `scripts/check_goal.py`, `references/hosts.md`, and `references/peer-cli.md`. |
+| [Working agreements](policy/global.md) | Marked block in the host's global instruction file | Always on: standing invariants, read-only review precedence, and 4-skill router. |
 
-> **Read the working agreements before you install.** They are the maintainer's own preferences and apply to every project on the host. One of them asks agents to reply in Chinese. Edit [`policy/global.md`](policy/global.md) first, or install only the skill: `cp -R skills/mainline ~/.claude/skills/`.
+> **Read the working agreements before installing.** They apply to every project on the host (including defaulting to Chinese). Edit [`policy/global.md`](policy/global.md) first, or copy the skill folders alone.
 
 | Host | Name | Skill folder | Global instruction file |
 | --- | --- | --- | --- |
@@ -96,36 +135,27 @@ Then talk about direction in your own words, or start a message with `/mainline`
 | Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | Run `./install.sh policy --clipboard`, then paste into `Settings → Rules → User Rules` |
 
-The installer changes only its own skill folder and the block between its markers. Copy installs save a checksum in `.mainline-sha256`. For older copies it checks the current source or the matching local Git tag. Updates and uninstall stop on local edits or an unrecognized copy. Save your changes elsewhere before using `--force` to replace the skill.
+The installer touches only `mainline-discuss`, `mainline-run`, verified pristine legacy `mainline` / `long-run` directories, and the block between its markers (`<!-- MAINLINE_GLOBAL_START -->` ... `<!-- MAINLINE_GLOBAL_END -->`). Targets are preflighted together with cross-host rollback on failure, and copy installs verify directory integrity with `.mainline-sha256`; use `--force` only after backing up local edits.
 
 <details>
 <summary>Update, link, check, or uninstall</summary>
 
 ```sh
-git pull && ./install.sh refresh        # update the hosts already set up
-./install.sh --link all                 # symlink the skill, so it follows this checkout
-./install.sh doctor                     # check hosts and the current project if docs/project/ exists
-./install.sh doctor --project PATH      # check hosts and the specified project
-./install.sh uninstall claude           # remove the skill and the marked block
+git pull && ./install.sh refresh        # update installed hosts and migrate legacy mainline/long-run
+./install.sh --link all                 # symlink both skills to this checkout
+./install.sh doctor                     # check hosts and current project if docs/project/ exists
+./install.sh doctor --project PATH      # check hosts and a specified project
+./install.sh uninstall claude           # remove both skills and the marked block
 ```
 
-`doctor` checks local Markdown links from each existing `docs/project/` entry (`MAINLINE.md` or `README.md`). Either one suffices. Use `DECISIONS.md` as the link target for a file beside the entry. The check warns if the mainline exceeds either limit or has fewer than two tables. It makes no changes.
-
-**Upgrading from a pre-rename checkout:** the skill, the block markers, and the project folder were all renamed. Run `./install.sh uninstall all` with the old checkout first, then update and install. In Cursor, delete the old block from User Rules by hand. Project notes now live in `docs/project/`, so move yours there.
+`doctor` is strictly read-only: it checks both skills, the global policy block, any remaining legacy installs, and local Markdown links from `docs/project/MAINLINE.md` / `README.md`.
 
 </details>
 
-## Works Great With
-
-- [**Clear-Eyed Skills**](https://github.com/JinPLu/clear-eyed-skills) verify deciding neighbor papers from primary text with `clear-eyed-reading` (without flooding the mainline discussion) and review the project against the mainline file.
-- [**Long Run Skill**](https://github.com/JinPLu/long-run-skill) hands a settled direction to an agent overnight, taking its purpose, drop condition, and ruled-out ideas from the file.
-
-A typical round is `clear-eyed-deep-review` → **`mainline`** → `long-run` → review again. Each one also works on its own.
-
 ## Why You Make the Choice
 
-Anthropic reports that Claude can match or outperform skilled humans at a well-specified experiment, while [large gaps remain in choosing goals](https://www.anthropic.com/institute/recursive-self-improvement). On [TASTE](https://alignment.anthropic.com/2026/taste/), a benchmark of 92 pairs of AI safety research proposals, the best model agreed with experienced researchers 60% of the time, against an estimated 77% for the researchers themselves. The skill therefore treats "yes, this can be settled" from a model as weak evidence and leaves the decision to you.
+Anthropic reports that frontier models can match or outperform skilled humans on well-specified experiments while [large gaps remain in choosing goals](https://www.anthropic.com/institute/recursive-self-improvement), and [automated research studies](https://alignment.anthropic.com/2026/automated-w2s-researcher/) show open exploration beats rigid preset pipelines once evaluation and boundaries are solid. Therefore you own the problem, insight, contributions, and hard boundaries, while the agent owns open exploration within them.
 
 ## More
 
-See [What's New](CHANGELOG.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), and [MIT License](LICENSE).
+See [What's New](CHANGELOG.md), [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), and [MIT License](LICENSE).
