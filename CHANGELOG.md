@@ -4,6 +4,14 @@
 
 User-facing release notes for **Mainline (`mainline`)**, an agent skill that settles a project's direction with you and keeps every session building on it.
 
+## [v0.8.2] — 2026-12-27
+
+Install, refresh and uninstall now check the selected destinations together. Conflicting temporary files, invalid source markers and overlapping paths stop the operation before writes. A write or verification error triggers rollback across hosts. If restoration itself fails, the installer keeps the backups for recovery. Text outside managed blocks keeps its original line endings.
+
+The read-only project check resolves local links from each page. Use `DECISIONS.md` for a sibling file. The skill and global policy are unchanged.
+
+**Checks.** All 34 isolated tests passed. Five targeted tests reproduced nine failures on v0.8.1 and passed here. Two paired Opus handoffs produced working links with both the released instructions and a wording experiment. We dropped that wording. Tests covered injected errors, not power loss, concurrent updates or full filesystem metadata preservation.
+
 ## [v0.8.1] — 2026-12-27
 
 The shorter skill keeps separate research and system contribution tables, the order of evidence checks and the user's vetoes. It asks for the training budget and inference limits to be held fixed in ablations. A [decision test](evals/decisions.md) measures the choice, skill activation and document structure separately.

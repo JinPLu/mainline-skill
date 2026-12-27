@@ -6,10 +6,14 @@ import os
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(path) for path in Path(__file__).resolve().parents[:2]]
 
+import mainline  # noqa: E402
 from harness import POLICY_END, POLICY_START, ROOT, InstallerCase, snapshot, split_managed  # noqa: E402
 
 
@@ -103,8 +107,85 @@ class IdempotenceAndIsolationTests(InstallerCase):
         self.assertEqual(before.strip(), "# Header")
         self.assertEqual(after.strip(), "# Footer\nStay intact.")
 
+    def test_policy_changes_preserve_neighbor_bytes_and_permissions(self) -> None:
+        policy = self.home / ".claude/CLAUDE.md"
+        policy.parent.mkdir()
+        before = b"# My rules\r\n\r\n\r\n"
+        after = b"\r\n\r\n# More rules\r\nKeep this spacing.  "
+        stale = f"{POLICY_START}\r\nold\r\n{POLICY_END}\r\n".encode()
+        policy.write_bytes(before + stale + after)
+        policy.chmod(0o600)
+        self.cli_ok("claude")
+        self.assertEqual(policy.read_bytes(), before + self.cli_ok("policy").stdout.encode() + after)
+        self.assertEqual(policy.stat().st_mode & 0o777, 0o600)
+        self.cli_ok("uninstall", "claude")
+        self.assertEqual(policy.read_bytes(), before + after)
+        self.assertEqual(policy.stat().st_mode & 0o777, 0o600)
+
+    def test_first_install_round_trips_user_file_without_final_newline(self) -> None:
+        path = self.write(self.home / ".codex/AGENTS.md", "# Keep me\r\nLast line.  ")
+        original = path.read_bytes()
+        self.cli_ok("codex")
+        self.cli_ok("refresh")
+        self.cli_ok("uninstall", "codex")
+        self.assertEqual(path.read_bytes(), original)
+
 
 class OwnershipAndPreflightTests(InstallerCase):
+    def test_invalid_source_markers_block_install_refresh_and_policy_but_not_removal(self) -> None:
+        checkout = self.checkout_copy("1.0.0")
+        self.cli_ok("codex", checkout=checkout)
+        source = checkout / "policy/global.md"
+        before = snapshot(self.home)
+        for marker in (POLICY_END, f"Inline {POLICY_START}"):
+            source.write_text(f"My rules.\n{marker}\n")
+            for action in ("all", "refresh", "policy"):
+                with self.subTest(marker=marker, action=action):
+                    failed = self.cli(action, checkout=checkout)
+                    self.assertEqual(failed.returncode, 1)
+                    self.assertIn(str(source), failed.stderr)
+                    self.assertEqual(failed.stdout, "")
+                    self.assertEqual(snapshot(self.home), before)
+        self.cli_ok("uninstall", "codex", checkout=checkout)
+
+    def test_preflight_rejects_cross_host_aliases_and_nested_targets(self) -> None:
+        checkout = self.checkout_copy("1.0.0")
+        agents = self.home / ".agents"
+        agents.mkdir()
+        alias = self.home / "alias"
+        alias.symlink_to(agents, target_is_directory=True)
+        dest = agents / "skills/mainline"
+        before = snapshot(self.home), snapshot(checkout)
+        cases = [
+            {"CODEX_HOME": str(dest)},
+            {"CODEX_HOME": str(checkout / "skills/mainline")},
+            {"CLAUDE_CONFIG_DIR": str(alias)},
+            {"CLAUDE_CONFIG_DIR": str(dest / "nested")},
+            {"CODEX_HOME": str(self.home / ".claude/skills/mainline")},
+        ]
+        if (self.home / ".AGENTS").exists():
+            cases.append({"CODEX_HOME": str(dest.with_name("MAINLINE"))})
+        for env in cases:
+            with self.subTest(env=env):
+                failed = self.cli("--link", "--force", "all", checkout=checkout, env_extra=env)
+                self.assertEqual(failed.returncode, 1)
+                self.assertIn("overlap", failed.stderr)
+                self.assertEqual((snapshot(self.home), snapshot(checkout)), before)
+
+    def test_policy_under_existing_skill_link_cannot_follow_a_retargeted_link(self) -> None:
+        old, new = self.checkout_copy("1.0.0"), self.checkout_copy("2.0.0")
+        self.cli_ok("--link", "codex", checkout=old)
+        alias = self.home / "alias"
+        alias.symlink_to(self.home / ".agents/skills/mainline", target_is_directory=True)
+        env = {"CODEX_HOME": str(alias)}
+        before = snapshot(self.home), snapshot(old), snapshot(new)
+        for args in [("refresh",), ("uninstall", "codex")]:
+            with self.subTest(args=args):
+                failed = self.cli(*args, checkout=new, env_extra=env)
+                self.assertEqual(failed.returncode, 1)
+                self.assertIn("overlap", failed.stderr)
+                self.assertEqual((snapshot(self.home), snapshot(old), snapshot(new)), before)
+
     def test_refuses_unmarked_or_modified_skill_dir_unless_forced(self) -> None:
         custom = self.home / ".gemini" / "config" / "skills" / "mainline"
         self.write(
@@ -210,6 +291,97 @@ class OwnershipAndPreflightTests(InstallerCase):
         failed = self.cli("all")
         self.assertEqual(failed.returncode, 1)
         self.assertEqual(before, snapshot(self.home))
+
+    def test_late_policy_temp_conflict_leaves_every_host_untouched(self) -> None:
+        old = self.checkout_copy("0.1.0")
+        self.write(old / "policy/global.md", "Previous policy.\n")
+        for args in [("all",), ("refresh",), ("uninstall", "all")]:
+            with self.subTest(args=args):
+                self.home = self.temp_dir("scenario")
+                self.write(self.home / ".claude/CLAUDE.md", "Personal rules.\n")
+                if args != ("all",):
+                    self.cli_ok("all", checkout=old)
+                stale = self.write(self.home / ".claude/.CLAUDE.md.mainline-tmp", "Unrelated file.\n")
+                before = snapshot(self.home)
+                failed = self.cli(*args)
+                self.assertEqual(failed.returncode, 1)
+                self.assertIn(str(stale), failed.stderr)
+                self.assertEqual(snapshot(self.home), before)
+                self.assertEqual(failed.stdout, "")
+
+    def test_late_policy_write_failure_rolls_back_all_hosts(self) -> None:
+        original_replace = os.replace
+        for args in [("all",), ("refresh",), ("uninstall", "all")]:
+            with self.subTest(args=args):
+                self.home = self.temp_dir("scenario")
+                policy = self.write(self.home / ".claude/CLAUDE.md", "Private rules.\n")
+                if args != ("all",):
+                    old = self.checkout_copy("0.1.0")
+                    self.write(old / "policy/global.md", "Previous policy.\n")
+                    self.cli_ok("--link", "agy", checkout=old)
+                    self.cli_ok("codex", "claude", checkout=old)
+                before = snapshot(self.home)
+                injected = False
+
+                def fail_once(src, dst):
+                    nonlocal injected
+                    if Path(dst) == policy and not injected:
+                        injected = True
+                        raise OSError("simulated policy write failure")
+                    return original_replace(src, dst)
+
+                env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+                with patch.dict(os.environ, env, clear=True), patch.object(os, "replace", fail_once), \
+                     redirect_stdout(StringIO()) as output, self.assertRaisesRegex(OSError, "simulated"):
+                    mainline.parse_and_run(list(args))
+                self.assertTrue(injected)
+                self.assertEqual(snapshot(self.home), before)
+                self.assertEqual(output.getvalue(), "")
+
+    def test_failed_rollback_keeps_original_for_recovery(self) -> None:
+        self.write(self.home / ".agents/skills/mainline/notes.md", "My local notes.\n")
+        original = Path.rename
+
+        def fail_restore(src, dst):
+            if src.name == "old":
+                raise OSError("blocked restore")
+            return original(src, dst)
+
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        with patch.dict(os.environ, env, clear=True), patch.object(Path, "rename", fail_restore), \
+             patch.object(os, "replace", side_effect=OSError("write failed")), \
+             self.assertRaisesRegex(mainline.InstallError, "rollback failed.*blocked restore"):
+            mainline.parse_and_run(["--force", "codex"])
+        backup, = self.home.glob(".agents/skills/.mainline-*/old/notes.md")
+        self.assertEqual(backup.read_text(), "My local notes.\n")
+
+    def test_cleanup_error_reports_completed_install_and_leftovers(self) -> None:
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        with patch.dict(os.environ, env, clear=True), \
+             patch.object(mainline.shutil, "rmtree", side_effect=OSError("cleanup denied")), \
+             redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
+            self.assertEqual(mainline.parse_and_run(["codex"]), 0)
+        self.assertIn("changes applied", errors.getvalue())
+        self.assertIn("cleanup denied", errors.getvalue())
+        self.assertTrue((self.home / ".agents/skills/mainline/SKILL.md").is_file())
+        self.assertIn(POLICY_END, (self.home / ".codex/AGENTS.md").read_text())
+
+    def test_failed_policy_verification_restores_forced_entry_and_user_file(self) -> None:
+        self.write(self.home / ".agents/skills/mainline/notes.md", "My local notes.\n")
+        policy = self.write(self.home / ".claude/CLAUDE.md", "# Keep this.\n")
+        before = snapshot(self.home)
+        original_replace = os.replace
+
+        def corrupt_write(src, dst):
+            original_replace(src, dst)
+            if Path(dst) == policy and Path(src).name == ".CLAUDE.md.mainline-tmp":
+                policy.write_bytes(b"incomplete")
+
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        with patch.dict(os.environ, env, clear=True), patch.object(os, "replace", corrupt_write), \
+             self.assertRaisesRegex(mainline.InstallError, "verification failed"):
+            mainline.parse_and_run(["--force", "codex", "claude"])
+        self.assertEqual(snapshot(self.home), before)
 
 
 class RefreshAndUninstallTests(InstallerCase):

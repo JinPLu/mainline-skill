@@ -14,6 +14,8 @@ import re
 import shutil
 import stat
 import subprocess
+import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -138,7 +140,9 @@ def canonical_policy_block() -> str:
     body = POLICY_SOURCE.read_text(encoding="utf-8").strip()
     if not body:
         raise InstallError(f"policy source is empty: {POLICY_SOURCE}")
-    return f"{POLICY_START}\n{body}\n{POLICY_END}\n"
+    block = f"{POLICY_START}\n{body}\n{POLICY_END}\n"
+    locate_policy_markers(block, str(POLICY_SOURCE))
+    return block
 
 
 def check_writable_target(path: Path, label: str) -> None:
@@ -150,7 +154,6 @@ def check_writable_target(path: Path, label: str) -> None:
             raise InstallError(f"{label} is not a regular file: {path}")
         if not os.access(path, os.R_OK | os.W_OK):
             raise InstallError(f"{label} is not readable and writable: {path}")
-        return
 
     parent = path.parent
     while not parent.exists() and parent != parent.parent:
@@ -178,24 +181,6 @@ def check_writable_dir(directory: Path, label: str) -> None:
         raise InstallError(f"{label} ancestor is not writable: {parent}")
 
 
-def atomic_write_text(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and not path.is_symlink():
-        try:
-            if path.read_text(encoding="utf-8") == content:
-                return
-        except (OSError, UnicodeDecodeError):
-            pass
-    tmp = path.with_name(f".{path.name}.mainline-tmp")
-    if tmp.exists() or tmp.is_symlink():
-        raise InstallError(f"temporary file already exists: {tmp}")
-    try:
-        tmp.write_text(content, encoding="utf-8")
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
-
-
 # ---- Policy block parsing & editing ----------------------------------------
 
 
@@ -219,39 +204,14 @@ def locate_policy_markers(text: str, label: str) -> tuple[list[str], int, int] |
     return lines, starts[0], ends[0]
 
 
-def upsert_policy_block(text: str, block: str, label: str) -> str:
+def edit_policy_block(text: str, block: str, label: str) -> str:
+    """Replace or remove just the marked lines, preserving all neighboring bytes."""
     located = locate_policy_markers(text, label)
     if located is None:
-        if not text.strip():
-            return block
-        return text.rstrip("\r\n") + "\n\n" + block
-
-    lines, start_idx, end_idx = located
-    before = "".join(lines[:start_idx]).rstrip("\r\n")
-    after = "".join(lines[end_idx + 1 :]).lstrip("\r\n")
-    if not before and not after:
-        return block
-    if before and not after:
-        return before + "\n\n" + block
-    if not before and after:
-        return block + "\n" + after
-    return before + "\n\n" + block + "\n" + after
-
-
-def remove_policy_block(text: str, label: str) -> tuple[str, bool]:
-    located = locate_policy_markers(text, label)
-    if located is None:
-        return text, False
-    lines, start_idx, end_idx = located
-    before = "".join(lines[:start_idx]).rstrip("\r\n")
-    after = "".join(lines[end_idx + 1 :]).lstrip("\r\n")
-    if not before and not after:
-        return "", True
-    if before and not after:
-        return before + "\n", True
-    if not before and after:
-        return after, True
-    return before + "\n\n" + after, True
+        # A file without a final newline must stay byte-identical after uninstall.
+        return text + block if text.endswith(("\n", "\r")) else block + text
+    lines, start, end = located
+    return "".join(lines[:start]) + block + "".join(lines[end + 1 :])
 
 
 def inspect_policy_status(path: Path, expected_block: str) -> str:
@@ -376,12 +336,33 @@ def check_managed_skill(dest: Path) -> None:
         raise InstallError(f"preserving local changes or unverified copy at {dest}. Back it up before replacing it.")
 
 
+def preflight_paths(hosts: list[HostSpec]) -> None:
+    """No two entries may alias or contain each other, even across hosts."""
+    paths = [SKILL_SOURCE]
+    for spec in hosts:
+        paths.append(spec.skill_root / SKILL_NAME)
+        if spec.policy_path is not None:
+            paths.append(spec.policy_path)
+
+    def entry(path: Path) -> Path:
+        # Keep the leaf of a managed link. On macOS even missing names can
+        # collide by case after creation, so compare them conservatively.
+        target = path.parent.resolve() / path.name
+        return Path(str(target).casefold()) if sys.platform == "darwin" else target
+
+    targets = [entry(path) for path in paths]
+    # A parent alias can traverse an installed link that refresh will retarget.
+    roots = set(targets)
+    roots.update(entry(path.resolve()) for path in paths if path.is_symlink())
+    for path, target in zip(paths, targets):
+        parents = set(target.parents)
+        parents.update(entry(parent) for parent in path.absolute().parents)
+        if targets.count(target) > 1 or not roots.isdisjoint(parents):
+            raise InstallError(f"installation overlaps the source or another target: {path}")
+
+
 def preflight_skill_dest(dest: Path, force: bool) -> None:
     check_writable_dir(dest.parent, f"skill root {dest.parent}")
-    # Resolve the parent only. A managed link to SKILL_SOURCE is refreshable.
-    target = dest.parent.resolve() / dest.name
-    if target == SKILL_SOURCE or target in SKILL_SOURCE.parents or SKILL_SOURCE in target.parents:
-        raise InstallError(f"installation overlaps the source: {dest}")
     if not dest.exists() and not dest.is_symlink():
         return
     if force:
@@ -400,24 +381,14 @@ def preflight_skill_dest(dest: Path, force: bool) -> None:
         raise InstallError(f"installed skill directory is not writable: {dest}")
 
 
-def install_skill(dest: Path, mode: str, version: str) -> None:
-    if not SKILL_SOURCE.is_dir() or not (SKILL_SOURCE / "SKILL.md").is_file():
-        raise InstallError(f"missing skill source: {SKILL_SOURCE}")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.is_symlink() or dest.is_file():
-        dest.unlink()
-    elif dest.is_dir():
-        shutil.rmtree(dest)
-
+def stage_skill(dest: Path, mode: str, version: str) -> None:
     if mode == "link":
         dest.symlink_to(SKILL_SOURCE)
-    elif mode == "copy":
+    else:
         shutil.copytree(SKILL_SOURCE, dest)
         (dest / SKILL_VERSION_MARKER).write_text(version + "\n", encoding="utf-8")
         digest = hashlib.sha256((dest / "SKILL.md").read_bytes()).hexdigest()
         (dest / SKILL_CHECKSUM).write_text(digest + "\n", encoding="ascii")
-    else:
-        raise UsageError(f"unknown install mode: {mode}")
 
 
 def host_is_installed(spec: HostSpec) -> bool:
@@ -433,76 +404,122 @@ def host_is_installed(spec: HostSpec) -> bool:
     return False
 
 
-def preflight_install_host(spec: HostSpec, force: bool) -> None:
-    if not SKILL_SOURCE.is_dir() or not (SKILL_SOURCE / "SKILL.md").is_file():
-        raise InstallError(f"missing skill source: {SKILL_SOURCE}")
-    _ = canonical_policy_block()
-    preflight_skill_dest(spec.skill_root / SKILL_NAME, force=force)
-    if spec.policy_path is not None:
-        check_writable_target(spec.policy_path, f"{spec.name} global policy")
-        if spec.policy_path.is_file():
-            text = spec.policy_path.read_text(encoding="utf-8")
-            locate_policy_markers(text, str(spec.policy_path))
+def policy_temp(path: Path) -> Path:
+    return path.with_name(f".{path.name}.mainline-tmp")
 
 
-def execute_install_host(spec: HostSpec, mode: str, version: str, block: str) -> None:
-    dest = spec.skill_root / SKILL_NAME
-    install_skill(dest, mode=mode, version=version)
-    print(f"{spec.name}: installed Skill at {dest} ({mode})")
-    if spec.policy_path is not None:
-        before = (
-            spec.policy_path.read_text(encoding="utf-8")
-            if spec.policy_path.is_file()
-            else ""
-        )
-        after = upsert_policy_block(before, block, str(spec.policy_path))
-        atomic_write_text(spec.policy_path, after)
-        if inspect_policy_status(spec.policy_path, block) != "current":
-            raise InstallError(f"{spec.name}: policy verification failed at {spec.policy_path}")
-        print(f"{spec.name}: updated global policy in {spec.policy_path}")
+def plan_policy(spec: HostSpec, block: str) -> tuple[bytes | None, bytes] | None:
+    path = spec.policy_path
+    if path is None or (not block and not path.exists() and not path.is_symlink()):
+        return None
+    check_writable_target(path, f"{spec.name} global policy")
+    before = path.read_bytes() if path.exists() else None
+    text = (before or b"").decode("utf-8")
+    after = edit_policy_block(text, block, str(path)).encode("utf-8")
+    if after == before:
+        return None
+    tmp = policy_temp(path)
+    if after and (tmp.exists() or tmp.is_symlink()):
+        raise InstallError(f"temporary file already exists: {tmp}")
+    return before, after
+
+
+def replace_policy(path: Path, before: bytes | None, after: bytes, backup: Path, undo: ExitStack) -> None:
+    if path.is_symlink() or (path.read_bytes() if path.exists() else None) != before:
+        raise InstallError(f"policy changed since preflight: {path}")
+    if before is not None:
+        shutil.copy2(path, backup)
+    if after:
+        tmp = policy_temp(path)
+        stream = tmp.open("xb")
+        try:
+            with stream:
+                if before is not None:
+                    tmp.chmod(stat.S_IMODE(backup.stat().st_mode))
+                stream.write(after)
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
     else:
-        print(
-            "cursor: update Cursor User Rules manually via `./install.sh policy --clipboard`"
-        )
+        path.unlink()
+    if before is None:
+        undo.callback(path.unlink)
+    else:
+        undo.callback(backup.replace, path)
+    if after and path.read_bytes() != after:
+        raise InstallError(f"policy verification failed at {path}")
 
 
-def preflight_uninstall_host(spec: HostSpec) -> None:
-    dest = spec.skill_root / SKILL_NAME
-    if dest.exists() or dest.is_symlink():
-        check_writable_dir(dest.parent, f"skill root {dest.parent}")
-        check_managed_skill(dest)
-    if spec.policy_path is not None and (spec.policy_path.exists() or spec.policy_path.is_symlink()):
-        check_writable_target(spec.policy_path, f"{spec.name} global policy")
-        text = spec.policy_path.read_text(encoding="utf-8")
-        locate_policy_markers(text, str(spec.policy_path))
+def change_hosts(hosts: list[HostSpec], *, uninstall: bool = False, mode: str | None = None,
+                 force: bool = False) -> None:
+    """Preflight every target, then retain originals until the entire request succeeds."""
+    block = "" if uninstall else canonical_policy_block()
+    version = "" if uninstall else repo_version()
+    if not uninstall and not (SKILL_SOURCE / "SKILL.md").is_file():
+        raise InstallError(f"missing skill source: {SKILL_SOURCE}")
+    preflight_paths(hosts)
+    plans = []
+    for spec in hosts:
+        dest = spec.skill_root / SKILL_NAME
+        if not uninstall or dest.exists() or dest.is_symlink():
+            preflight_skill_dest(dest, force)
+        install_mode = mode or ("link" if dest.is_symlink() else "copy")
+        plans.append((spec, dest, install_mode, plan_policy(spec, block)))
 
+    messages = []
+    parents, scratch, undo = ExitStack(), ExitStack(), ExitStack()
 
-def execute_uninstall_host(spec: HostSpec) -> None:
-    removed_any = False
-    dest = spec.skill_root / SKILL_NAME
-    if dest.is_symlink() or dest.is_file():
-        dest.unlink()
-        removed_any = True
-        print(f"{spec.name}: removed Skill link {dest}")
-    elif dest.is_dir():
-        shutil.rmtree(dest)
-        removed_any = True
-        print(f"{spec.name}: removed Skill directory {dest}")
+    def workdir(parent: Path) -> Path:
+        for directory in (*reversed(parent.parents), parent):
+            if not directory.exists():
+                directory.mkdir()
+                parents.callback(directory.rmdir)
+        area = Path(tempfile.mkdtemp(prefix=".mainline-", dir=parent))
+        scratch.callback(shutil.rmtree, area)
+        return area
 
-    if spec.policy_path is not None and spec.policy_path.is_file():
-        before = spec.policy_path.read_text(encoding="utf-8")
-        after, removed_block = remove_policy_block(before, str(spec.policy_path))
-        if removed_block:
-            removed_any = True
-            if after:
-                atomic_write_text(spec.policy_path, after)
-                print(f"{spec.name}: removed policy block from {spec.policy_path}")
-            else:
-                spec.policy_path.unlink()
-                print(f"{spec.name}: removed empty policy file {spec.policy_path}")
+    try:
+        for spec, dest, install_mode, policy in plans:
+            exists = dest.exists() or dest.is_symlink()
+            if exists or not uninstall:
+                area = workdir(dest.parent)
+                staged, old = area / "new", area / "old"
+                if not uninstall:
+                    stage_skill(staged, install_mode, version)
+                if exists:
+                    dest.rename(old)
+                    undo.callback(old.rename, dest)
+                if not uninstall:
+                    staged.rename(dest)
+                    undo.callback(dest.rename, staged)
+                    messages.append(f"{spec.name}: installed Skill at {dest} ({install_mode})")
+                else:
+                    messages.append(f"{spec.name}: removed Skill at {dest}")
+            path = spec.policy_path
+            if policy is not None and path is not None:
+                replace_policy(path, *policy, workdir(path.parent) / "old", undo)
+                messages.append(f"{spec.name}: updated global policy in {path}")
+            elif path is None and not uninstall:
+                messages.append("cursor: update Cursor User Rules manually via `./install.sh policy --clipboard`")
+            elif not exists and uninstall:
+                messages.append(f"{spec.name}: nothing installed")
+    except BaseException:
+        # If restoring an original fails, leave its private backup for recovery.
+        try:
+            undo.close()
+        except OSError as exc:
+            raise InstallError(f"rollback failed, kept .mainline-* backups: {exc}") from exc
+        scratch.close()
+        parents.close()
+        raise
 
-    if not removed_any:
-        print(f"{spec.name}: nothing installed")
+    try:
+        scratch.close()
+    except OSError as exc:
+        print(f"Warning: changes applied, could not clean up temporary files: {exc}", file=sys.stderr)
+    for message in messages:
+        print(message)
 
 
 # ---- Policy output / clipboard ---------------------------------------------
@@ -947,10 +964,7 @@ def parse_and_run(argv: list[str]) -> int:
             return 0
         targets = resolve_host_targets(rest)
         specs = host_specs()
-        for name in targets:
-            preflight_uninstall_host(specs[name])
-        for name in targets:
-            execute_uninstall_host(specs[name])
+        change_hosts([specs[name] for name in targets], uninstall=True)
         return 0
 
     explicit_mode: str | None = None
@@ -979,21 +993,13 @@ def parse_and_run(argv: list[str]) -> int:
         raise UsageError("specify a host target (agy, codex, claude, cursor), all, or refresh")
 
     specs = host_specs()
-    version = repo_version()
-    block = canonical_policy_block()
-
     if tokens == ["refresh"]:
         installed = [name for name in HOST_ORDER if host_is_installed(specs[name])]
         if not installed:
             raise InstallError(
                 "no installed hosts found; run `./install.sh <host>` first"
             )
-        for name in installed:
-            preflight_install_host(specs[name], force=force)
-        for name in installed:
-            dest = specs[name].skill_root / SKILL_NAME
-            mode = explicit_mode or ("link" if dest.is_symlink() else "copy")
-            execute_install_host(specs[name], mode=mode, version=version, block=block)
+        change_hosts([specs[name] for name in installed], mode=explicit_mode, force=force)
         return 0
 
     if "refresh" in tokens:
@@ -1006,10 +1012,7 @@ def parse_and_run(argv: list[str]) -> int:
     if mode not in ("copy", "link"):
         raise UsageError(f"invalid MAINLINE_INSTALL_MODE: {mode}")
 
-    for name in targets:
-        preflight_install_host(specs[name], force=force)
-    for name in targets:
-        execute_install_host(specs[name], mode=mode, version=version, block=block)
+    change_hosts([specs[name] for name in targets], mode=mode, force=force)
     return 0
 
 
@@ -1020,7 +1023,7 @@ def main() -> int:
         print(f"Error: {exc}\n", file=sys.stderr)
         sys.stderr.write(USAGE_TEXT)
         return 2
-    except InstallError as exc:
+    except (InstallError, OSError, UnicodeError) as exc:
         print(f"Mainline Skill error: {exc}", file=sys.stderr)
         return 1
 
