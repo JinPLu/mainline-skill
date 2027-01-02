@@ -4,11 +4,11 @@
 
 [![版本](https://img.shields.io/github/v/release/JinPLu/mainline-skill?label=%E7%89%88%E6%9C%AC&color=111827)](CHANGELOG_ZH.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![支持平台](https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%B9%B3%E5%8F%B0-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor-2563EB)](#快速开始)
+[![支持平台](https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%B9%B3%E5%8F%B0-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor%20%C2%B7%20OpenCode-2563EB)](#快速开始)
 
 **和前沿模型一起定清项目主线，再把开放空间的多小时与过夜探索干净交出去，不缩水、不跑偏、不堆弱模型脚手架。**
 
-本仓库提供主线推进层的两个技能与极薄常驻底盘，支持 Claude Code、Codex、Antigravity 与 Cursor：
+本仓库提供主线推进层的两个技能与极薄常驻底盘，支持 Claude Code、Codex、Antigravity、Cursor 与 OpenCode：
 
 - **`mainline-discuss`** — 以锋利同事的方式同步讨论方向、贡献与路线取舍，把已定内容收在一屏可读的 `docs/project/MAINLINE.md` 中。
 - **`mainline-run`** — 吸收原 `long-run`，承接开放空间的多小时与无人值守长跑（有无 `docs/project/MAINLINE.md` 均可使用）：出发前只读对齐、不可变 `TASK.md` 任务契约、启动即创建/续写并随产出落盘的增量 `MORNING_REPORT.md` 与底部 **Handoff** 接力、异步非阻塞同行 CLI 复核，以及离线启动预检脚本 `scripts/check_goal.py`。
@@ -91,14 +91,14 @@
 
 ## 快速开始
 
-在 Codex 中可用 `$mainline-discuss` / `$mainline-run`，在 Claude Code 或 Antigravity 中可用 `/mainline-discuss` / `/mainline-run` 直接指定技能。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认不在初始目录展示技能描述。
+在 Codex 中可用 `$mainline-discuss` / `$mainline-run`，在 OpenCode 中可用 `@mainline-discuss` / `@mainline-run`，在 Claude Code 或 Antigravity 中可用 `/mainline-discuss` / `/mainline-run` 直接指定技能。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认不在初始目录展示技能描述。
 
 只需要 `bash` 和 `python3`，无其他依赖。
 
 ```sh
 git clone https://github.com/JinPLu/mainline-skill.git
 cd mainline-skill
-./install.sh claude codex    # 也可以是 agy、cursor 或 all
+./install.sh claude codex    # 也可以是 agy、cursor、opencode 或 all
 ```
 
 使用示例：
@@ -139,6 +139,7 @@ git pull && ./install.sh refresh
 | Codex | `codex` | `~/.agents/skills/` | `~/.codex/AGENTS.md` |
 | Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | 运行 `./install.sh policy --clipboard`，粘贴到 `Settings → Rules → User Rules` |
+| OpenCode | `opencode` | `~/.config/opencode/skills/`（`$XDG_CONFIG_HOME/opencode/skills/`） | `~/.config/opencode/AGENTS.md` |
 
 安装器只操作 `mainline-discuss`、`mainline-run`、可确认未改动的旧版受管 `mainline` / `long-run` 目录，以及全局规则文件中标记区块（`<!-- MAINLINE_GLOBAL_START -->` ... `<!-- MAINLINE_GLOBAL_END -->`）内的内容。写入前统一预检并在失败时跨宿主回滚；复制安装通过 `.mainline-sha256` 校验目录完整性，使用 `--force` 覆盖前请先备份本地改动。
 

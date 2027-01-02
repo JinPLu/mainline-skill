@@ -4,6 +4,16 @@
 
 **Mainline Skill（`mainline-discuss` 与 `mainline-run`）** 版本更新说明：面向前沿模型的项目主线讨论与开放空间过夜长跑双技能套件。
 
+## [v1.1.0] — 2027-01-02
+
+全面新增 **OpenCode V2** 原生支持，覆盖安装器、`doctor` 体检及 `mainline-run` 宿主/同行复核参考文档。
+
+- **五宿主安装器与 `doctor`（`scripts/mainline.py`）。** 新增 `opencode` 目标（遵循 `$XDG_CONFIG_HOME/opencode`，默认 `~/.config/opencode/`）：递归安装 `mainline-discuss` 与 `mainline-run` 至 `skills/`，在 `AGENTS.md` 中安全维护受管全局策略块且不干扰其他区块，并在安装或 `refresh` 时自动安全清理未改动的旧版 `mainline` / `long-run` 目录。
+- **OpenCode 长跑与只读同行复核指南（`skills/mainline-run/references/`）。** 在 `hosts.md` 中补充 OpenCode V2 `@mainline-run` 调用、`opencode run --auto --standalone --archived` 配合外部截止时间及 V2 `policies` 硬拒绝防护；在 `peer-cli.md` 中补充基于 `OPENCODE_DISABLE_PROJECT_CONFIG=1` 与 `OPENCODE_CONFIG_CONTENT` 的只读同行复核命令。
+- **文档与测试。** 同步更新 `README.md`、`README_ZH.md`、`AGENTS.md` 及 `scripts/tests/test_mainline_behavior.py`，覆盖五宿主安装、`XDG_CONFIG_HOME` 覆盖、路径重叠预检、旧版清理与 `doctor` 诊断。
+
+**验证范围。** `./scripts/validate.sh` 全部通过（44 项隔离测试、词数上限 `hosts.md` 665/700 与 `peer-cli.md` 568/600、frontmatter、链接与隐私检查），本机实测 `./install.sh all && ./install.sh doctor` 零报错零警告完成 OpenCode 接入与旧版 `long-run` 清理。
+
 ## [v1.0.0] — 2026-12-28
 
 面向前沿模型的正式版重构：将原 `mainline` 拆分为两个边界正交的技能，把原 `long-run` 并入 `mainline-run`，全面去除弱模型脚手架，并与 [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills)（`clear-eyed-reading` 与 `clear-eyed-review`）组成“双仓四技能”体系。
@@ -103,6 +113,7 @@
 
 **测试到什么程度。** 在一个虚构项目上，用 Claude Opus 5.6 每个版本各跑两次。上一稿两次都没留下否决记录，其中一次又把否掉的想法列为选项；这一版两次都记下了，下一个会话的候选也没变。长跑失败后，两个版本都正确地没有换方向。已知不足：文件往往超出一屏的目标长度；Codex、Antigravity、Cursor 和长期项目还没有测过。
 
+[v1.1.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v1.1.0
 [v1.0.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v1.0.0
 [v0.8.2]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.2
 [v0.8.1]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.1

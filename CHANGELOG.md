@@ -4,6 +4,16 @@
 
 User-facing release notes for **Mainline Skill (`mainline-discuss` & `mainline-run`)**, two frontier-model skills for settling project direction in `docs/project/MAINLINE.md` and running open-space multi-hour or unattended execution.
 
+## [v1.1.0] — 2027-01-02
+
+Adds first-class **OpenCode V2** support across the installer, `doctor`, and `mainline-run` references.
+
+- **5-host installer & `doctor` (`scripts/mainline.py`).** Added `opencode` host targeting `$XDG_CONFIG_HOME/opencode` (default `~/.config/opencode/`): recursively installs `mainline-discuss` and `mainline-run` under `skills/`, maintains the managed policy block in `AGENTS.md` without disturbing neighboring blocks, and safely prunes verified pristine legacy `mainline` and `long-run` directories during install or `refresh`.
+- **OpenCode launch & isolated peer CLI guides (`skills/mainline-run/references/`).** Documented OpenCode V2 `@mainline-run` invocation, `opencode run --auto --standalone --archived` with outer deadlines and V2 `policies` guardrails (`hosts.md`), and a schema-verified read-only peer review command using `OPENCODE_DISABLE_PROJECT_CONFIG=1` and `OPENCODE_CONFIG_CONTENT` hard-deny `policies` (`peer-cli.md`).
+- **Docs & tests.** Updated `README.md`, `README_ZH.md`, `AGENTS.md`, and `scripts/tests/test_mainline_behavior.py` for 5-host parity, `XDG_CONFIG_HOME` overrides, overlap preflight, legacy pruning, and `doctor` diagnostics.
+
+**Verification.** `./scripts/validate.sh` passed (44 isolated tests, word-count caps `hosts.md` 665/700 and `peer-cli.md` 568/600, frontmatter, links, and privacy hygiene checks), and `./install.sh all && ./install.sh doctor` verified live OpenCode installation and legacy `long-run` cleanup with 0 errors and 0 warnings.
+
 ## [v1.0.0] — 2026-12-28
 
 A major frontier-model overhaul that splits Mainline into two focused skills, absorbs `long-run` into `mainline-run`, strips weak-model scaffolding, and pairs cleanly with [Clear-Eyed Skills](https://github.com/JinPLu/clear-eyed-skills) (`clear-eyed-reading` and `clear-eyed-review`) as a two-repo, four-skill architecture.
@@ -103,6 +113,7 @@ A new name and a single job. Earlier versions covered collaboration in general, 
 
 **How far this was tested.** On one made-up project, with two runs per version on Claude Opus 5.6, the previous draft left no record of a rejected idea in either run and offered it again in one. This version recorded it both times and kept the same candidates in the next session. Both versions correctly kept the direction after a failed overnight run. Known gaps: the file tends to run longer than its one-screen target, and Codex, Antigravity, Cursor, and long projects have not been measured.
 
+[v1.1.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v1.1.0
 [v1.0.0]: https://github.com/JinPLu/mainline-skill/releases/tag/v1.0.0
 [v0.8.2]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.2
 [v0.8.1]: https://github.com/JinPLu/mainline-skill/releases/tag/v0.8.1

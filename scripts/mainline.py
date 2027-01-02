@@ -34,13 +34,14 @@ LONG_RUN_MANIFEST = ".long-run-files.json"
 POLICY_START = "<!-- MAINLINE_GLOBAL_START -->"
 POLICY_END = "<!-- MAINLINE_GLOBAL_END -->"
 
-HOST_ORDER = ("antigravity", "codex", "claude", "cursor")
+HOST_ORDER = ("antigravity", "codex", "claude", "cursor", "opencode")
 HOST_ALIASES = {
     "agy": "antigravity",
     "antigravity": "antigravity",
     "codex": "codex",
     "claude": "claude",
     "cursor": "cursor",
+    "opencode": "opencode",
 }
 
 SEVERITY_ORDER = {"error": 0, "warn": 1, "info": 2}
@@ -71,10 +72,11 @@ Hosts:
   codex              ~/.agents/skills + $CODEX_HOME/AGENTS.md
   claude             ~/.claude/skills + ~/.claude/CLAUDE.md
   cursor             ~/.cursor/skills (activate policy via `policy --clipboard`)
+  opencode           $XDG_CONFIG_HOME/opencode/skills + .../AGENTS.md
 
 Commands:
   <host>...          Install or update mainline-discuss & mainline-run on named host(s)
-  all                Install or update both Skills on all four hosts
+  all                Install or update both Skills on all five hosts
   refresh            Update only hosts where Mainline Skill is already installed
   uninstall          Remove mainline-discuss, mainline-run, and the managed policy block
   policy             Print (or copy with --clipboard) the canonical policy block
@@ -106,11 +108,18 @@ def skill_source(skill_name: str) -> Path:
     return REPO_ROOT / "skills" / skill_name
 
 
+def opencode_config_dir(home: Path) -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else home / ".config"
+    return base / "opencode"
+
+
 def host_specs() -> dict[str, HostSpec]:
     home = Path.home()
     gemini_home = Path(os.environ.get("GEMINI_HOME", home / ".gemini"))
     codex_home = Path(os.environ.get("CODEX_HOME", home / ".codex"))
     claude_home = Path(os.environ.get("CLAUDE_CONFIG_DIR", home / ".claude"))
+    opencode_home = opencode_config_dir(home)
     return {
         "antigravity": HostSpec(
             name="antigravity",
@@ -131,6 +140,11 @@ def host_specs() -> dict[str, HostSpec]:
             name="cursor",
             skill_root=home / ".cursor" / "skills",
             policy_path=None,
+        ),
+        "opencode": HostSpec(
+            name="opencode",
+            skill_root=opencode_home / "skills",
+            policy_path=opencode_home / "AGENTS.md",
         ),
     }
 
@@ -1176,7 +1190,7 @@ def run_doctor(project_arg: str | None, as_json: bool) -> int:
 
 def resolve_host_targets(tokens: list[str]) -> list[str]:
     if not tokens:
-        raise UsageError("specify at least one host (agy, codex, claude, cursor) or all")
+        raise UsageError("specify at least one host (agy, codex, claude, cursor, opencode) or all")
     if "all" in tokens:
         if len(tokens) > 1:
             raise UsageError("`all` cannot be combined with individual host names")
@@ -1265,7 +1279,7 @@ def parse_and_run(argv: list[str]) -> int:
             tokens.append(arg)
 
     if not tokens:
-        raise UsageError("specify a host target (agy, codex, claude, cursor), all, or refresh")
+        raise UsageError("specify a host target (agy, codex, claude, cursor, opencode), all, or refresh")
 
     specs = host_specs()
     if tokens == ["refresh"]:

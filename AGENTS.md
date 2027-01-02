@@ -14,13 +14,13 @@ Apply a strict placement test before adding or moving any rule:
 - **`skills/mainline-run/`** (absorbs `long-run`) owns open-space multi-hour and unattended execution, compatible with or without `docs/project/MAINLINE.md`:
   - `SKILL.md` (≤600 words; frontmatter `name: mainline-run` and `description` starting with `Use when `) — read-only pre-run alignment, immutable `TASK.md` contract, open exploration, incremental `MORNING_REPORT.md` with bottom **Handoff** block.
   - `scripts/check_goal.py` — offline launch/placeholder preflight (warns above 800 chars, fails at ≥4,000 chars, no recovery-header check in `TASK.md`).
-  - `references/hosts.md` (≤700 words) — factual host quirks and launch commands for Claude Code, Codex, and Antigravity.
+  - `references/hosts.md` (≤700 words) — factual host quirks and launch commands for Claude Code, Codex, Antigravity, and OpenCode.
   - `references/peer-cli.md` (≤600 words) — isolated, non-blocking read-only peer CLI commands and billing/sandbox checks.
 - Reviewing and paper reading belong to `clear-eyed-review` and `clear-eyed-reading` (`clear-eyed-skills`); only `mainline-discuss` maintains `docs/project/MAINLINE.md` (evidence may update claim assessments within tested conditions; changes to user-owned goals, commitments or spend need approval), while the other three skills read it read-only.
 - **`README.md`** (English) and **`README_ZH.md`** (Simplified Chinese) speak to users: what both skills do, what `MAINLINE.md` looks like, installing, and what the installer touches. Keep both in step without version history or paraphrases of policy/skill text.
 - **`CHANGELOG.md`** and **`CHANGELOG_ZH.md`** hold release history matching `VERSION`.
 - **`CONTRIBUTING.md`** covers how to change the repository, and **`SECURITY.md`** what the installer may touch.
-- **`scripts/mainline.py`** (invoked via `./install.sh`) owns the 4-host CLI (`antigravity`/`agy`, `codex`, `claude`, `cursor`, `all`, `refresh`, `uninstall`, `policy`) installing both `mainline-discuss` and `mainline-run` recursively, safely pruning pristine legacy `mainline` and `long-run` installs on install/refresh without touching user edits or `clear-eyed-*`, and read-only `doctor`.
+- **`scripts/mainline.py`** (invoked via `./install.sh`) owns the 5-host CLI (`antigravity`/`agy`, `codex`, `claude`, `cursor`, `opencode`, `all`, `refresh`, `uninstall`, `policy`) installing both `mainline-discuss` and `mainline-run` recursively, safely pruning pristine legacy `mainline` and `long-run` installs on install/refresh without touching user edits or `clear-eyed-*`, and read-only `doctor`.
 
 ## Safety & Verification
 

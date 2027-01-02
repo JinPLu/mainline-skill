@@ -4,11 +4,11 @@
 
 [![Release](https://img.shields.io/github/v/release/JinPLu/mainline-skill?label=Release&color=111827)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor-2563EB)](#quick-start)
+[![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Cursor%20%C2%B7%20OpenCode-2563EB)](#quick-start)
 
 **Work out what your project really wants to give, write it down, and hand off open-space multi-hour or overnight runs cleanly without weak-model scaffolding.**
 
-This repository ships the two-skill Progress layer plus a thin standing global policy across Claude Code, Codex, Antigravity, and Cursor:
+This repository ships the two-skill Progress layer plus a thin standing global policy across Claude Code, Codex, Antigravity, Cursor, and OpenCode:
 
 - **`mainline-discuss`** — synchronous direction, contribution, and trade-off discussions in sharp colleague style that settle what matters in one readable screen (`docs/project/MAINLINE.md`).
 - **`mainline-run`** — open-space multi-hour and unattended execution (absorbing `long-run`), compatible with or without `docs/project/MAINLINE.md`: concise read-only pre-run alignment, an immutable run-specific `TASK.md` contract, start-of-execution incremental `MORNING_REPORT.md` delivery with a reconciled bottom **Handoff** block, asynchronous non-blocking peer CLI review, and offline launch preflight (`scripts/check_goal.py`).
@@ -86,14 +86,14 @@ Both open and chosen directions fit on one screen using two tables, moving long 
 
 ## Quick Start
 
-Use `$mainline-discuss` / `$mainline-run` in Codex or `/mainline-discuss` / `/mainline-run` in Claude Code and Antigravity for explicit selection. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) omits skill descriptions from the initial catalog by default.
+Use `$mainline-discuss` / `$mainline-run` in Codex, `@mainline-discuss` / `@mainline-run` in OpenCode, or `/mainline-discuss` / `/mainline-run` in Claude Code and Antigravity for explicit selection. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) omits skill descriptions from the initial catalog by default.
 
 Requires `bash` and `python3` only.
 
 ```sh
 git clone https://github.com/JinPLu/mainline-skill.git
 cd mainline-skill
-./install.sh claude codex    # or: agy, cursor, all
+./install.sh claude codex    # or: agy, cursor, opencode, all
 ```
 
 Example prompts:
@@ -134,6 +134,7 @@ git pull && ./install.sh refresh
 | Codex | `codex` | `~/.agents/skills/` | `~/.codex/AGENTS.md` |
 | Antigravity | `agy` | `~/.gemini/config/skills/` | `~/.gemini/GEMINI.md` |
 | Cursor | `cursor` | `~/.cursor/skills/` | Run `./install.sh policy --clipboard`, then paste into `Settings → Rules → User Rules` |
+| OpenCode | `opencode` | `~/.config/opencode/skills/` (`$XDG_CONFIG_HOME/opencode/skills/`) | `~/.config/opencode/AGENTS.md` |
 
 The installer touches only `mainline-discuss`, `mainline-run`, verified pristine legacy `mainline` / `long-run` directories, and the block between its markers (`<!-- MAINLINE_GLOBAL_START -->` ... `<!-- MAINLINE_GLOBAL_END -->`). Targets are preflighted together with cross-host rollback on failure, and copy installs verify directory integrity with `.mainline-sha256`; use `--force` only after backing up local edits.
 

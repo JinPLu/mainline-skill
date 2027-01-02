@@ -32,14 +32,16 @@ class InstallAndParityTests(InstallerCase):
         "codex": ".agents/skills",
         "claude": ".claude/skills",
         "cursor": ".cursor/skills",
+        "opencode": ".config/opencode/skills",
     }
     POLICY_PATHS = {
         "antigravity": ".gemini/GEMINI.md",
         "codex": ".codex/AGENTS.md",
         "claude": ".claude/CLAUDE.md",
+        "opencode": ".config/opencode/AGENTS.md",
     }
 
-    def test_all_four_hosts_receive_both_skills_recursively_and_canonical_policy(self) -> None:
+    def test_all_five_hosts_receive_both_skills_recursively_and_canonical_policy(self) -> None:
         self.cli_ok("all")
 
         expected_policy = self.cli_ok("policy").stdout
@@ -81,6 +83,45 @@ class InstallAndParityTests(InstallerCase):
             self.assertTrue((self.home / self.SKILL_ROOTS["codex"] / skill_name / "SKILL.md").is_file())
         self.assertFalse((self.home / self.SKILL_ROOTS["claude"]).exists())
         self.assertFalse((self.home / self.SKILL_ROOTS["cursor"]).exists())
+        self.assertFalse((self.home / self.SKILL_ROOTS["opencode"]).exists())
+
+    def test_opencode_respects_xdg_config_home_preserves_other_blocks_and_prunes_legacy(self) -> None:
+        xdg = self.home / "custom-xdg"
+        oc_root = xdg / "opencode" / "skills"
+        oc_policy = self.write(
+            xdg / "opencode" / "AGENTS.md",
+            "<!-- CODEGRAPH_START -->\nKeep codegraph rules.\n<!-- CODEGRAPH_END -->\n",
+        )
+        # Seed a pristine legacy long-run directory and an unrelated sibling skill.
+        legacy_lr = oc_root / "long-run"
+        legacy_lr.mkdir(parents=True)
+        lr_body = b"---\nname: long-run\ndescription: Use when running overnight.\n---\nLegacy.\n"
+        (legacy_lr / "SKILL.md").write_bytes(lr_body)
+        (legacy_lr / ".long-run-files.json").write_text(
+            json.dumps({"SKILL.md": sha256_bytes(lr_body)}) + "\n", encoding="utf-8"
+        )
+        sibling = self.write(oc_root / "clear-eyed-review" / "SKILL.md", "---\nname: clear-eyed-review\n---\nKeep.\n")
+
+        env = {"XDG_CONFIG_HOME": str(xdg)}
+        done = self.cli_ok("opencode", env_extra=env)
+        self.assertIn("pruned legacy long-run", done.stdout)
+        self.assertFalse(legacy_lr.exists())
+        self.assertEqual(sibling.read_text(encoding="utf-8"), "---\nname: clear-eyed-review\n---\nKeep.\n")
+        for skill_name in SKILL_NAMES:
+            self.assertTrue((oc_root / skill_name / "SKILL.md").is_file())
+        before, _inside, after = split_managed(oc_policy.read_text(encoding="utf-8"))
+        self.assertIn("Keep codegraph rules.", before)
+        self.assertEqual(after.strip(), "")
+
+        # Refresh updates opencode cleanly and uninstall restores AGENTS.md byte-for-byte.
+        self.cli_ok("refresh", env_extra=env)
+        self.cli_ok("uninstall", "opencode", env_extra=env)
+        self.assertEqual(
+            oc_policy.read_text(encoding="utf-8"),
+            "<!-- CODEGRAPH_START -->\nKeep codegraph rules.\n<!-- CODEGRAPH_END -->\n",
+        )
+        for skill_name in SKILL_NAMES:
+            self.assertFalse((oc_root / skill_name).exists())
 
     def test_link_mode_symlinks_both_skills_without_writing_into_checkout(self) -> None:
         checkout_before = snapshot(ROOT / "skills")
@@ -331,6 +372,7 @@ class OwnershipAndPreflightTests(InstallerCase):
             {"CLAUDE_CONFIG_DIR": str(alias)},
             {"CLAUDE_CONFIG_DIR": str(dest / "nested")},
             {"CODEX_HOME": str(self.home / ".claude/skills/mainline-run")},
+            {"XDG_CONFIG_HOME": str(dest)},
         ]
         if (self.home / ".AGENTS").exists():
             cases.append({"CODEX_HOME": str(dest.with_name("MAINLINE-DISCUSS"))})
@@ -583,6 +625,7 @@ class RefreshAndUninstallTests(InstallerCase):
             )
         self.assertFalse((self.home / ".claude").exists())
         self.assertFalse((self.home / ".cursor").exists())
+        self.assertFalse((self.home / ".config" / "opencode").exists())
 
     def test_uninstall_restores_user_rules_and_deletes_empty_policy_files(self) -> None:
         user_text = "# Keep me\n\nAlways test edge cases.\n"
@@ -607,7 +650,7 @@ class DoctorTests(InstallerCase):
         self.assertEqual(code, 0)
         self.assertEqual(report["summary"]["error"], 0)
         self.assertEqual(
-            sum(1 for x in report["global"] if x["check"] == "host-disabled"), 4
+            sum(1 for x in report["global"] if x["check"] == "host-disabled"), 5
         )
 
         self.cli_ok("agy", "codex")
@@ -795,7 +838,7 @@ class DoctorTests(InstallerCase):
         self.assertEqual(report["summary"]["projects"], 0)
         self.assertEqual(report["projects"], [])
         global_hosts = {item["host"] for item in report["global"]}
-        self.assertEqual(global_hosts, {"antigravity", "codex", "claude", "cursor"})
+        self.assertEqual(global_hosts, {"antigravity", "codex", "claude", "cursor", "opencode"})
 
         text_out = self.cli_ok("doctor").stdout
         self.assertIn("PROJECTS (0 checked, 0 with errors)", text_out)
